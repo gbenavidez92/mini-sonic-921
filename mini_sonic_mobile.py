@@ -209,7 +209,7 @@ HTML_PAGE = '''<!DOCTYPE html>
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Mini Sonic 921" />
-  <meta name="theme-color" content="#0B0E14" />
+  <meta name="theme-color" content="#000000" />
   <link rel="manifest" href="/manifest.json" />
   <link rel="apple-touch-icon" href="/icon.svg" />
   <title>Mini Sonic 921 | ESPN DFS Studio</title>
@@ -236,6 +236,67 @@ HTML_PAGE = '''<!DOCTYPE html>
       color: var(--text);
       padding-bottom: env(safe-area-inset-bottom, 24px);
     }
+    /* Matrix Monochrome Splash Screen */
+    #matrixSplash {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: #000000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      transition: opacity 0.75s ease, visibility 0.75s ease;
+      cursor: pointer;
+    }
+    #matrixSplash.hide {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    #matrixCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0.24;
+    }
+    .matrix-text-wrap {
+      position: relative;
+      z-index: 2;
+      max-width: 90%;
+      padding: 24px;
+      text-align: center;
+      background: radial-gradient(circle, rgba(0,0,0,0.88) 0%, rgba(0,0,0,0.45) 75%, transparent 100%);
+    }
+    #matrixType {
+      font-family: "SF Mono", "Courier New", Courier, monospace;
+      font-size: clamp(24px, 5vw, 44px);
+      font-weight: 700;
+      color: #FFFFFF;
+      letter-spacing: 1px;
+      line-height: 1.35;
+      text-shadow: 0 0 18px rgba(255, 255, 255, 0.55);
+    }
+    .cursor {
+      display: inline-block;
+      width: 14px;
+      height: 1em;
+      background: #FFFFFF;
+      vertical-align: -0.15em;
+      margin-left: 6px;
+      animation: blink 0.75s steps(1) infinite;
+    }
+    @keyframes blink { 50% { opacity: 0; } }
+    .skip-hint {
+      margin-top: 20px;
+      font-family: "SF Mono", "Courier New", monospace;
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.45);
+      letter-spacing: 2px;
+      text-transform: uppercase;
+    }
+
     header {
       position: sticky;
       top: 0;
@@ -268,11 +329,7 @@ HTML_PAGE = '''<!DOCTYPE html>
       border-radius: 999px;
     }
     main { padding: 14px; max-width: 820px; margin: 0 auto; }
-    .nav-row {
-      display: flex;
-      gap: 8px;
-      margin-bottom: 12px;
-    }
+    .nav-row { display: flex; gap: 8px; margin-bottom: 12px; }
     .nav-btn {
       flex: 1;
       padding: 10px;
@@ -292,13 +349,7 @@ HTML_PAGE = '''<!DOCTYPE html>
       padding: 14px;
       margin-bottom: 14px;
     }
-    details summary {
-      cursor: pointer;
-      font-weight: 700;
-      font-size: 14px;
-      color: var(--blue);
-      list-style: none;
-    }
+    details summary { cursor: pointer; font-weight: 700; font-size: 14px; color: var(--blue); list-style: none; }
     .upload-label {
       display: block;
       text-align: center;
@@ -325,14 +376,7 @@ HTML_PAGE = '''<!DOCTYPE html>
     }
     .btn:disabled { opacity: 0.5; }
     .status { margin-top: 8px; font-size: 13px; color: var(--muted); text-align: center; }
-    .tabs {
-      display: flex;
-      gap: 8px;
-      overflow-x: auto;
-      padding-bottom: 8px;
-      margin-bottom: 10px;
-      -webkit-overflow-scrolling: touch;
-    }
+    .tabs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 10px; -webkit-overflow-scrolling: touch; }
     .tab {
       flex: 0 0 auto;
       background: var(--card);
@@ -413,6 +457,14 @@ HTML_PAGE = '''<!DOCTYPE html>
   </style>
 </head>
 <body>
+  <div id="matrixSplash" onclick="dismissSplash()">
+    <canvas id="matrixCanvas"></canvas>
+    <div class="matrix-text-wrap">
+      <div id="matrixType"></div>
+      <div class="skip-hint">tap anywhere to enter</div>
+    </div>
+  </div>
+
   <header>
     <div class="brand">
       <span class="badge">ESPN DFS</span>
@@ -460,6 +512,55 @@ HTML_PAGE = '''<!DOCTYPE html>
   </main>
 
   <script>
+    // Matrix Black & White Splash Animation
+    const splash = document.getElementById("matrixSplash");
+    const canvas = document.getElementById("matrixCanvas");
+    const ctx = canvas.getContext("2d");
+    const typeEl = document.getElementById("matrixType");
+    const msg = "welcome, underdog. let's get to the analytics...";
+    let rainInterval = null;
+    let splashDismissed = false;
+
+    function startMatrixRain() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      const fontSize = 16;
+      const cols = Math.floor(canvas.width / fontSize);
+      const drops = Array(cols).fill(1);
+      const chars = "01アイウエオカキクケコ921SONIC";
+      rainInterval = setInterval(() => {
+        ctx.fillStyle = "rgba(0, 0, 0, 0.08)";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = "#FFFFFF";
+        ctx.font = fontSize + "px monospace";
+        for (let i = 0; i < drops.length; i++) {
+          const text = chars[Math.floor(Math.random() * chars.length)];
+          ctx.fillText(text, i * fontSize, drops[i] * fontSize);
+          if (drops[i] * fontSize > canvas.height && Math.random() > 0.975) drops[i] = 0;
+          drops[i]++;
+        }
+      }, 45);
+    }
+
+    function dismissSplash() {
+      if (splashDismissed) return;
+      splashDismissed = true;
+      splash.classList.add("hide");
+      if (rainInterval) clearInterval(rainInterval);
+    }
+
+    startMatrixRain();
+    let charIdx = 0;
+    const typer = setInterval(() => {
+      charIdx++;
+      typeEl.innerHTML = msg.slice(0, charIdx) + '<span class="cursor"></span>';
+      if (charIdx >= msg.length) {
+        clearInterval(typer);
+        setTimeout(dismissSplash, 1400);
+      }
+    }, 52);
+
+    // App Logic
     const csvInput = document.getElementById("csvInput");
     const fileList = document.getElementById("fileList");
     const runBtn = document.getElementById("runBtn");
@@ -681,8 +782,8 @@ MANIFEST_JSON = json.dumps({
     "short_name": "Mini Sonic",
     "start_url": "/",
     "display": "standalone",
-    "background_color": "#0B0E14",
-    "theme_color": "#0B0E14",
+    "background_color": "#000000",
+    "theme_color": "#000000",
     "icons": [{"src": "/icon.svg", "sizes": "any", "type": "image/svg+xml"}]
 })
 
