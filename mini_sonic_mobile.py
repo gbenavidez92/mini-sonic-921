@@ -16,22 +16,23 @@ ADMIN_PIN = os.environ.get("ADMIN_PIN", "9210")
 # ============================================================
 # OPTIMIZER ENGINE (FanDuel NFL Classic: 9 players, $60,000)
 # ============================================================
-def clean_df(df):
+def _find_col(df, candidates):
     cols = {c.lower().strip(): c for c in df.columns}
-    def find_col(candidates):
-        for cand in candidates:
-            for k, orig in cols.items():
-                if cand == k or cand in k:
-                    return orig
-        return None
+    for cand in candidates:
+        for k, orig in cols.items():
+            if cand == k or cand in k:
+                return orig
+    return None
 
-    name_col = find_col(["nickname", "name", "player"])
-    pos_col = find_col(["position", "pos"])
-    sal_col = find_col(["salary", "sal"])
-    proj_col = find_col(["fppg", "proj", "ev", "points", "pts"])
-    team_col = find_col(["team", "tm"])
-    opp_col = find_col(["opponent", "opp"])
-    inj_col = find_col(["injury", "status"])
+
+def clean_df(df):
+    name_col = _find_col(df, ["nickname", "name", "player"])
+    pos_col = _find_col(df, ["position", "pos"])
+    sal_col = _find_col(df, ["salary", "sal"])
+    proj_col = _find_col(df, ["fppg", "proj", "ev", "points", "pts"])
+    team_col = _find_col(df, ["team", "tm"])
+    opp_col = _find_col(df, ["opponent", "opp"])
+    inj_col = _find_col(df, ["injury", "status"])
 
     if not all([name_col, pos_col, sal_col]):
         raise ValueError("CSV must contain Player/Nickname, Position, and Salary columns.")
@@ -51,6 +52,42 @@ def clean_df(df):
     out = out[(out["salary"] > 0) & (out["proj"] > 0) & (out["pos"].isin(["QB", "RB", "WR", "TE", "D"]))].copy()
     out = out.drop_duplicates(subset=["name", "pos", "team"]).reset_index(drop=True)
     return out
+
+
+def load_and_merge_csvs(file_list):
+    salary_dfs = []
+    proj_only_dfs = []
+
+    for f in file_list:
+        raw = pd.read_csv(f)
+        has_sal = _find_col(raw, ["salary", "sal"]) is not None
+        has_pos = _find_col(raw, ["position", "pos"]) is not None
+        if has_sal and has_pos:
+            salary_dfs.append(clean_df(raw))
+        else:
+            name_col = _find_col(raw, ["nickname", "name", "player"])
+            proj_col = _find_col(raw, ["proj", "ev", "fppg", "points", "pts"])
+            if name_col and proj_col:
+                p_df = pd.DataFrame({
+                    "name_key": raw[name_col].astype(str).str.strip().str.lower(),
+                    "custom_proj": pd.to_numeric(raw[proj_col], errors="coerce"),
+                }).dropna()
+                proj_only_dfs.append(p_df)
+
+    if not salary_dfs:
+        raise ValueError("At least one uploaded CSV must contain Player/Nickname, Position, and Salary columns.")
+
+    merged = pd.concat(salary_dfs, ignore_index=True)
+    merged = merged.drop_duplicates(subset=["name", "pos", "team"]).reset_index(drop=True)
+
+    if proj_only_dfs:
+        proj_all = pd.concat(proj_only_dfs, ignore_index=True).drop_duplicates(subset=["name_key"], keep="last")
+        merged["name_key"] = merged["name"].str.lower().str.strip()
+        merged = merged.merge(proj_all, on="name_key", how="left")
+        merged["proj"] = merged["custom_proj"].fillna(merged["proj"])
+        merged = merged.drop(columns=["name_key", "custom_proj"])
+
+    return merged
 
 
 def optimize_lineups(df, num_lineups=10, locked=None, faded=None):
@@ -76,14 +113,14 @@ def optimize_lineups(df, num_lineups=10, locked=None, faded=None):
     ones = np.ones(n, dtype=float)
 
     base_A = [
-        salaries,   # <= 60000
-        ones,       # == 9
-        is_qb,      # == 1
-        is_d,       # == 1
-        is_rb,      # >= 2, <= 3
-        is_wr,      # >= 3, <= 4
-        is_te,      # >= 1, <= 2
-        is_flex,    # == 7
+        salaries,
+        ones,
+        is_qb,
+        is_d,
+        is_rb,
+        is_wr,
+        is_te,
+        is_flex,
     ]
     base_lb = [0, 9, 1, 1, 2, 3, 1, 7]
     base_ub = [60000, 9, 1, 1, 3, 4, 2, 7]
@@ -263,16 +300,20 @@ def api_upload():
     pin = request.form.get("pin", "").strip()
     if pin != ADMIN_PIN:
         return jsonify({"ok": False, "error": "Invalid Admin PIN."}), 403
-    if "file" not in request.files:
-        return jsonify({"ok": False, "error": "No CSV file uploaded."}), 400
 
-    f = request.files["file"]
+    files = request.files.getlist("files")
+    if not files and "file" in request.files:
+        files = [request.files["file"]]
+    files = [f for f in files if f and f.filename]
+    if not files:
+        return jsonify({"ok": False, "error": "No CSV files uploaded."}), 400
+
     try:
-        df = pd.read_csv(f)
-        cleaned = clean_df(df)
+        cleaned = load_and_merge_csvs(files)
         lineups = optimize_lineups(cleaned, num_lineups=10)
+        default_title = files[0].filename if len(files) == 1 else f"{len(files)} Merged CSVs"
         payload = {
-            "title": request.form.get("title", f.filename or "NFL Slate"),
+            "title": request.form.get("title", "").strip() or default_title,
             "published_at": datetime.now().strftime("%b %d, %Y %I:%M %p"),
             "pool": cleaned.to_dict(orient="records"),
             "lineups": lineups,
@@ -439,14 +480,12 @@ HTML_PAGE = r'''<!DOCTYPE html>
     display: grid; grid-template-columns: 310px 1fr; gap: 20px; align-items: start;
   }
 
-  /* LINEUP SELECTOR (SIDEBAR ON DESKTOP, CHIPS ON MOBILE) */
+  /* LINEUP SELECTOR */
   .lineup-sidebar {
     background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
     padding: 12px;
   }
-  body.mode-mobile .lineup-sidebar {
-    padding: 10px; margin-bottom: 14px;
-  }
+  body.mode-mobile .lineup-sidebar { padding: 10px; margin-bottom: 14px; }
   .sidebar-title {
     font-size: 11px; font-weight: 800; color: var(--muted); text-transform: uppercase;
     letter-spacing: 1px; margin-bottom: 10px; display: flex; justify-content: space-between;
@@ -562,6 +601,7 @@ HTML_PAGE = r'''<!DOCTYPE html>
     width: 100%; padding: 9px 10px; background: #0e1117; border: 1px solid var(--border);
     color: #fff; border-radius: 8px;
   }
+  .file-list-note { font-size: 11px; color: var(--green); margin-top: 6px; }
 
   .tab-pane { display: none; }
   .tab-pane.active { display: block; }
@@ -717,8 +757,9 @@ HTML_PAGE = r'''<!DOCTYPE html>
       <input type="text" id="slateTitle" placeholder="NFL Sunday Main Slate" />
     </div>
     <div class="field">
-      <label>FanDuel CSV File</label>
-      <input type="file" id="csvFile" accept=".csv" />
+      <label>FanDuel CSV File(s) — Select 1 or Multiple</label>
+      <input type="file" id="csvFile" accept=".csv" multiple onchange="updateSelectedFiles()" />
+      <div class="file-list-note" id="selectedFilesNote"></div>
     </div>
     <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:14px;">
       <button class="btn" onclick="closeUploadModal()">Cancel</button>
@@ -822,7 +863,7 @@ HTML_PAGE = r'''<!DOCTYPE html>
     const data = await res.json();
     if (!data.ok) {
       document.getElementById("slateMeta").textContent = "No slate published yet — use Admin Publish CSV";
-      document.getElementById("rosterBody").innerHTML = `<tr><td colspan="6" class="empty-state">No slate published yet. Click <b>Admin Publish CSV</b> to upload your FanDuel CSV.</td></tr>`;
+      document.getElementById("rosterBody").innerHTML = `<tr><td colspan="6" class="empty-state">No slate published yet. Click <b>Admin Publish CSV</b> to upload your FanDuel CSV(s).</td></tr>`;
       return;
     }
     state.slate = data.slate;
@@ -1024,13 +1065,22 @@ HTML_PAGE = r'''<!DOCTYPE html>
   function openUploadModal() { document.getElementById("uploadModal").classList.add("open"); }
   function closeUploadModal() { document.getElementById("uploadModal").classList.remove("open"); }
 
+  function updateSelectedFiles() {
+    const files = document.getElementById("csvFile").files;
+    const note = document.getElementById("selectedFilesNote");
+    if (!files.length) { note.textContent = ""; return; }
+    note.textContent = `${files.length} file(s) selected: ${Array.from(files).map(f => f.name).join(", ")}`;
+  }
+
   async function uploadCSV() {
     const fileInput = document.getElementById("csvFile");
-    if (!fileInput.files.length) { showToast("Choose a CSV file first"); return; }
+    if (!fileInput.files.length) { showToast("Choose at least one CSV file first"); return; }
     const fd = new FormData();
     fd.append("pin", document.getElementById("adminPin").value);
-    fd.append("title", document.getElementById("slateTitle").value || "NFL Slate");
-    fd.append("file", fileInput.files[0]);
+    fd.append("title", document.getElementById("slateTitle").value || "");
+    for (const f of fileInput.files) {
+      fd.append("files", f);
+    }
 
     const res = await fetch("/api/upload", { method: "POST", body: fd });
     const data = await res.json();
