@@ -112,16 +112,7 @@ def optimize_lineups(df, num_lineups=10, locked=None, faded=None):
     is_flex = np.isin(pos, ["RB", "WR", "TE"]).astype(float)
     ones = np.ones(n, dtype=float)
 
-    base_A = [
-        salaries,
-        ones,
-        is_qb,
-        is_d,
-        is_rb,
-        is_wr,
-        is_te,
-        is_flex,
-    ]
+    base_A = [salaries, ones, is_qb, is_d, is_rb, is_wr, is_te, is_flex]
     base_lb = [0, 9, 1, 1, 2, 3, 1, 7]
     base_ub = [60000, 9, 1, 1, 3, 4, 2, 7]
 
@@ -355,7 +346,7 @@ def index():
 
 
 # ============================================================
-# FRONTEND (ADAPTIVE DESKTOP STUDIO + MOBILE IPHONE UI)
+# FRONTEND (ADAPTIVE DESKTOP + MOBILE + MATRIX MALTESE + FOOTBALL RUNNER)
 # ============================================================
 HTML_PAGE = r'''<!DOCTYPE html>
 <html lang="en">
@@ -387,6 +378,7 @@ HTML_PAGE = r'''<!DOCTYPE html>
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     min-height: 100vh;
     -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
   }
 
   /* MATRIX SPLASH */
@@ -398,17 +390,25 @@ HTML_PAGE = r'''<!DOCTYPE html>
   #matrixSplash.hidden { opacity: 0; pointer-events: none; }
   #matrixCanvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0.45; }
   .splash-center { position: relative; z-index: 2; text-align: center; padding: 24px; }
+  .splash-dog {
+    width: 150px; height: 150px; margin: 0 auto 10px;
+    filter: drop-shadow(0 0 14px rgba(255,255,255,0.65));
+  }
   .splash-text {
     font-family: "Courier New", monospace; font-size: clamp(22px, 4vw, 34px);
     color: #fff; letter-spacing: 2px; text-shadow: 0 0 18px rgba(255,255,255,0.75);
     min-height: 44px;
   }
   .splash-sub {
-    margin-top: 14px; font-family: "Courier New", monospace; font-size: 12px;
+    margin-top: 10px; font-family: "Courier New", monospace; font-size: 12px;
     color: #9ca3af; letter-spacing: 3px; text-transform: uppercase;
   }
+  .splash-timer {
+    margin-top: 10px; font-family: "Courier New", monospace; font-size: 11px;
+    color: #6b7280; letter-spacing: 1px;
+  }
   .splash-choice {
-    margin-top: 26px; display: flex; gap: 12px; justify-content: center; flex-wrap: wrap;
+    margin-top: 22px; display: flex; gap: 12px; justify-content: center; flex-wrap: wrap;
   }
   .splash-btn {
     background: rgba(255,255,255,0.08); color: #fff; border: 1px solid rgba(255,255,255,0.35);
@@ -416,6 +416,35 @@ HTML_PAGE = r'''<!DOCTYPE html>
     cursor: pointer; letter-spacing: 0.5px; transition: all 0.2s;
   }
   .splash-btn:hover { background: #fff; color: #000; }
+
+  /* MATRIX MALTESE PAW WAVE ANIMATION */
+  @keyframes pawWave {
+    0%, 100% { transform: rotate(0deg); }
+    25% { transform: rotate(-24deg); }
+    50% { transform: rotate(10deg); }
+    75% { transform: rotate(-20deg); }
+  }
+  .maltese-paw {
+    transform-origin: 86px 96px;
+    animation: pawWave 1.15s ease-in-out infinite;
+  }
+
+  /* SIDE PEEKING MALTESE (NEVER OBSCURES TEXT) */
+  #peekMaltese {
+    position: fixed;
+    bottom: 18px;
+    z-index: 40;
+    width: 76px;
+    height: 76px;
+    pointer-events: none;
+    transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.4s ease;
+    filter: drop-shadow(0 0 10px rgba(255,255,255,0.55));
+    opacity: 0;
+  }
+  #peekMaltese.side-right { right: -6px; transform: translateX(90px); }
+  #peekMaltese.side-right.show { transform: translateX(0); opacity: 0.95; }
+  #peekMaltese.side-left { left: -6px; transform: translateX(-90px) scaleX(-1); }
+  #peekMaltese.side-left.show { transform: translateX(0) scaleX(-1); opacity: 0.95; }
 
   /* HEADER */
   .topbar {
@@ -451,13 +480,12 @@ HTML_PAGE = r'''<!DOCTYPE html>
     padding: 7px 12px; border-radius: 7px; font-size: 12px; font-weight: 700; cursor: pointer;
   }
   .btn:hover { border-color: #4b5563; }
+  .btn:disabled { opacity: 0.55; cursor: not-allowed; }
   .btn-red { background: var(--espn-red); border-color: var(--espn-red); color: #fff; }
   .btn-red:hover { background: var(--espn-red-bright); }
 
   /* NAV TABS */
-  .nav-bar {
-    background: #101319; border-bottom: 1px solid var(--border);
-  }
+  .nav-bar { background: #101319; border-bottom: 1px solid var(--border); }
   .nav-inner {
     max-width: 1480px; margin: 0 auto; padding: 0 18px;
     display: flex; gap: 6px; overflow-x: auto;
@@ -470,9 +498,9 @@ HTML_PAGE = r'''<!DOCTYPE html>
   .nav-tab.active { color: #fff; border-bottom-color: var(--espn-red); }
 
   /* MAIN SHELLS */
-  .app-shell { margin: 0 auto; padding: 16px; }
+  .app-shell { margin: 0 auto; padding: 16px 16px 76px; }
   body.mode-mobile .app-shell { max-width: 720px; }
-  body.mode-desktop .app-shell { max-width: 1480px; padding: 20px 24px; }
+  body.mode-desktop .app-shell { max-width: 1480px; padding: 20px 24px 76px; }
 
   /* DESKTOP SPLIT LAYOUT */
   .studio-grid { display: block; }
@@ -482,8 +510,7 @@ HTML_PAGE = r'''<!DOCTYPE html>
 
   /* LINEUP SELECTOR */
   .lineup-sidebar {
-    background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
-    padding: 12px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 12px;
   }
   body.mode-mobile .lineup-sidebar { padding: 10px; margin-bottom: 14px; }
   .sidebar-title {
@@ -507,9 +534,7 @@ HTML_PAGE = r'''<!DOCTYPE html>
   .lu-sal { color: var(--muted); font-size: 11px; }
 
   /* KPI ROW */
-  .kpi-grid {
-    display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 14px;
-  }
+  .kpi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 14px; }
   body.mode-desktop .kpi-grid { grid-template-columns: repeat(5, 1fr); gap: 12px; }
   .kpi-card {
     background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px;
@@ -573,9 +598,7 @@ HTML_PAGE = r'''<!DOCTYPE html>
   /* WEATHER GRID */
   .weather-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
   body.mode-desktop .weather-grid { grid-template-columns: repeat(3, 1fr); gap: 14px; }
-  .w-card {
-    background: var(--panel); border: 1px solid var(--border); border-radius: 11px; padding: 14px;
-  }
+  .w-card { background: var(--panel); border: 1px solid var(--border); border-radius: 11px; padding: 14px; }
   .w-card.alert { border-color: var(--amber); }
   .w-match { font-weight: 900; font-size: 15px; margin-bottom: 6px; }
   .w-meta { display: flex; gap: 10px; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
@@ -584,7 +607,7 @@ HTML_PAGE = r'''<!DOCTYPE html>
   .bar-wrap { background: #0e1117; height: 8px; border-radius: 999px; overflow: hidden; width: 120px; }
   .bar-fill { background: var(--espn-red); height: 100%; }
 
-  /* MODAL */
+  /* MODAL + PROGRESS BAR + RUNNING FOOTBALL GUY */
   .modal-bg {
     position: fixed; inset: 0; background: rgba(0,0,0,0.75); z-index: 200;
     display: none; align-items: center; justify-content: center; padding: 16px;
@@ -602,6 +625,38 @@ HTML_PAGE = r'''<!DOCTYPE html>
     color: #fff; border-radius: 8px;
   }
   .file-list-note { font-size: 11px; color: var(--green); margin-top: 6px; }
+  .upload-error {
+    display: none; margin-top: 10px; padding: 9px 11px; border-radius: 8px;
+    background: rgba(204,0,0,0.18); border: 1px solid var(--espn-red);
+    color: #fca5a5; font-size: 12px; font-weight: 700;
+  }
+  .progress-wrap { display: none; margin-top: 14px; }
+  .progress-wrap.active { display: block; }
+  .progress-label {
+    display: flex; justify-content: space-between; font-size: 12px;
+    color: var(--muted); font-weight: 700; margin-bottom: 4px;
+  }
+  .runner-lane {
+    position: relative; width: 100%; height: 34px; overflow: visible;
+  }
+  @keyframes sprintBob {
+    0%, 100% { transform: translate(-50%, 0px) rotate(3deg); }
+    50% { transform: translate(-50%, -3px) rotate(-3deg); }
+  }
+  #footballRunner {
+    position: absolute; bottom: 0; left: 0%;
+    width: 32px; height: 32px;
+    transition: left 0.35s ease;
+    animation: sprintBob 0.28s linear infinite;
+  }
+  .progress-track {
+    width: 100%; height: 10px; background: #0e1117; border: 1px solid var(--border);
+    border-radius: 999px; overflow: hidden;
+  }
+  .progress-bar {
+    height: 100%; width: 0%; background: linear-gradient(90deg, var(--espn-red), #ff4d4d);
+    transition: width 0.35s ease;
+  }
 
   .tab-pane { display: none; }
   .tab-pane.active { display: block; }
@@ -615,18 +670,23 @@ HTML_PAGE = r'''<!DOCTYPE html>
 </head>
 <body>
 
-<!-- MATRIX SPLASH -->
+<!-- MATRIX SPLASH (15s, DEFAULTS TO MOBILE, WITH LARGE WAVING MATRIX MALTESE) -->
 <div id="matrixSplash">
   <canvas id="matrixCanvas"></canvas>
   <div class="splash-center">
+    <div class="splash-dog" id="splashDogSlot"></div>
     <div id="splashType" class="splash-text"></div>
     <div class="splash-sub">MINI SONIC 921 // ESPN DFS STUDIO</div>
     <div class="splash-choice">
       <button class="splash-btn" onclick="enterApp('desktop')">Launch Desktop Studio</button>
       <button class="splash-btn" onclick="enterApp('mobile')">Launch Mobile View</button>
     </div>
+    <div class="splash-timer" id="splashTimer">Auto-launching Mobile View in 15s...</div>
   </div>
 </div>
+
+<!-- SIDE PEEKING MATRIX MALTESE -->
+<div id="peekMaltese" class="side-right"></div>
 
 <!-- HEADER -->
 <div class="topbar">
@@ -761,9 +821,37 @@ HTML_PAGE = r'''<!DOCTYPE html>
       <input type="file" id="csvFile" accept=".csv" multiple onchange="updateSelectedFiles()" />
       <div class="file-list-note" id="selectedFilesNote"></div>
     </div>
+    <div class="upload-error" id="uploadError"></div>
+    <div class="progress-wrap" id="uploadProgressWrap">
+      <div class="progress-label">
+        <span id="uploadProgressText">Uploading CSV(s)...</span>
+        <span id="uploadProgressPct">0%</span>
+      </div>
+      <div class="runner-lane">
+        <svg id="footballRunner" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <!-- Helmet -->
+          <circle cx="22" cy="9" r="5.5" fill="#cc0000" stroke="#ffffff" stroke-width="1.4"/>
+          <path d="M25 8 H29 V11 H25" stroke="#e5e7eb" stroke-width="1.3"/>
+          <!-- Jersey / Torso -->
+          <path d="M16 15 L25 15 L23 26 L15 26 Z" fill="#ffffff" stroke="#cc0000" stroke-width="1.2"/>
+          <!-- Football tucked under arm -->
+          <ellipse cx="26" cy="20" rx="4.5" ry="2.6" fill="#92400e" stroke="#fde68a" stroke-width="1"/>
+          <path d="M24 20 H28" stroke="#ffffff" stroke-width="0.9"/>
+          <!-- Running Legs -->
+          <path d="M17 26 L11 35" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round"/>
+          <path d="M22 26 L29 34" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round"/>
+          <!-- Cleats -->
+          <path d="M9 35 H13" stroke="#cc0000" stroke-width="2.4" stroke-linecap="round"/>
+          <path d="M28 34 H32" stroke="#cc0000" stroke-width="2.4" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div class="progress-track">
+        <div class="progress-bar" id="uploadProgressBar"></div>
+      </div>
+    </div>
     <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:14px;">
-      <button class="btn" onclick="closeUploadModal()">Cancel</button>
-      <button class="btn btn-red" onclick="uploadCSV()">Publish Live</button>
+      <button class="btn" id="btnCancelUpload" onclick="closeUploadModal()">Cancel</button>
+      <button class="btn btn-red" id="btnPublishLive" onclick="uploadCSV()">Publish Live</button>
     </div>
   </div>
 </div>
@@ -771,6 +859,47 @@ HTML_PAGE = r'''<!DOCTYPE html>
 <div class="toast" id="toast"></div>
 
 <script>
+  // MATRIX-Y MALTESE SVG (CRISP WHITE + MATRIX CODE ACCENTS + WAVING PAW)
+  const MALTESE_SVG = `
+    <svg viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
+      <!-- Fluffy Maltese Ears -->
+      <ellipse cx="32" cy="54" rx="13" ry="21" fill="#f8fafc" stroke="#d1d5db" stroke-width="2" transform="rotate(14 32 54)"/>
+      <ellipse cx="88" cy="54" rx="13" ry="21" fill="#f8fafc" stroke="#d1d5db" stroke-width="2" transform="rotate(-14 88 54)"/>
+      <!-- Fluffy Body -->
+      <ellipse cx="60" cy="94" rx="26" ry="20" fill="#ffffff" stroke="#d1d5db" stroke-width="2"/>
+      <!-- Fluffy Head -->
+      <circle cx="60" cy="54" r="26" fill="#ffffff" stroke="#e5e7eb" stroke-width="2"/>
+      <!-- Top Fluffy Tuft -->
+      <path d="M48 31 Q54 20 60 28 Q66 19 72 31" fill="#ffffff" stroke="#e5e7eb" stroke-width="2" stroke-linecap="round"/>
+      <!-- Matrix 01 Collar -->
+      <path d="M42 76 Q60 83 78 76" stroke="#cc0000" stroke-width="4" stroke-linecap="round"/>
+      <circle cx="60" cy="82" r="3.2" fill="#22c55e"/>
+      <!-- Bright Eyes -->
+      <circle cx="50" cy="50" r="3.6" fill="#0b0d10"/>
+      <circle cx="70" cy="50" r="3.6" fill="#0b0d10"/>
+      <circle cx="51" cy="49" r="1.2" fill="#ffffff"/>
+      <circle cx="71" cy="49" r="1.2" fill="#ffffff"/>
+      <!-- Cute Nose & Smile -->
+      <ellipse cx="60" cy="58" rx="4.2" ry="3" fill="#0b0d10"/>
+      <path d="M55 63 Q60 68 65 63" stroke="#111827" stroke-width="2" stroke-linecap="round"/>
+      <!-- Left Resting Paw -->
+      <ellipse cx="45" cy="106" rx="7" ry="5" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.8"/>
+      <!-- Animated Waving Right Paw -->
+      <g class="maltese-paw">
+        <path d="M80 92 Q96 82 102 68" stroke="#ffffff" stroke-width="10" stroke-linecap="round"/>
+        <circle cx="103" cy="66" r="6.5" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.8"/>
+        <circle cx="101" cy="64" r="1.3" fill="#94a3b8"/>
+        <circle cx="105" cy="64" r="1.3" fill="#94a3b8"/>
+      </g>
+      <!-- Tiny Matrix Binary Glints -->
+      <text x="12" y="24" fill="#22c55e" font-family="monospace" font-size="9" opacity="0.85">01</text>
+      <text x="95" y="26" fill="#22c55e" font-family="monospace" font-size="9" opacity="0.85">10</text>
+    </svg>
+  `;
+
+  document.getElementById("splashDogSlot").innerHTML = MALTESE_SVG;
+  document.getElementById("peekMaltese").innerHTML = MALTESE_SVG;
+
   let state = {
     slate: null,
     lineups: [],
@@ -778,6 +907,9 @@ HTML_PAGE = r'''<!DOCTYPE html>
     locked: new Set(),
     faded: new Set(),
   };
+
+  let splashCountdown = null;
+  let splashRain = null;
 
   function showToast(msg) {
     const t = document.getElementById("toast");
@@ -794,24 +926,23 @@ HTML_PAGE = r'''<!DOCTYPE html>
     localStorage.setItem("ms921_mode", mode);
   }
 
-  function detectInitialMode() {
-    const saved = localStorage.getItem("ms921_mode");
-    if (saved === "desktop" || saved === "mobile") return saved;
-    return window.innerWidth >= 900 ? "desktop" : "mobile";
-  }
-
   function enterApp(chosenMode) {
-    if (chosenMode) setMode(chosenMode);
+    setMode(chosenMode || "mobile");
+    if (splashCountdown) clearInterval(splashCountdown);
+    if (splashRain) clearInterval(splashRain);
     sessionStorage.setItem("ms921_splash_seen", "1");
     document.getElementById("matrixSplash").classList.add("hidden");
   }
 
   function initMatrixSplash() {
-    setMode(detectInitialMode());
+    const saved = localStorage.getItem("ms921_mode");
+    setMode(saved === "desktop" || saved === "mobile" ? saved : "mobile");
+
     if (sessionStorage.getItem("ms921_splash_seen") === "1") {
       document.getElementById("matrixSplash").style.display = "none";
       return;
     }
+
     const canvas = document.getElementById("matrixCanvas");
     const ctx = canvas.getContext("2d");
     canvas.width = window.innerWidth;
@@ -820,7 +951,7 @@ HTML_PAGE = r'''<!DOCTYPE html>
     const drops = Array(cols).fill(1);
     const chars = "01MINISONIC921DFS";
 
-    const rain = setInterval(() => {
+    splashRain = setInterval(() => {
       ctx.fillStyle = "rgba(0,0,0,0.08)";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.fillStyle = "#ffffff";
@@ -840,12 +971,35 @@ HTML_PAGE = r'''<!DOCTYPE html>
       if (idx >= msg.length) clearInterval(typer);
     }, 85);
 
-    setTimeout(() => {
-      clearInterval(rain);
-      if (!document.getElementById("matrixSplash").classList.contains("hidden")) {
-        enterApp(null);
+    let secs = 15;
+    document.getElementById("splashTimer").textContent = `Auto-launching Mobile View in ${secs}s...`;
+    splashCountdown = setInterval(() => {
+      secs--;
+      if (secs <= 0) {
+        enterApp("mobile");
+      } else {
+        document.getElementById("splashTimer").textContent = `Auto-launching Mobile View in ${secs}s...`;
       }
-    }, 4200);
+    }, 1000);
+  }
+
+  // PERIODIC SIDE-PEEKING MATRIX MALTESE
+  function startPeekMaltese() {
+    const el = document.getElementById("peekMaltese");
+    let useRight = true;
+    const triggerPeek = () => {
+      if (!document.getElementById("matrixSplash").classList.contains("hidden") &&
+          document.getElementById("matrixSplash").style.display !== "none") {
+        return;
+      }
+      el.classList.remove("side-left", "side-right", "show");
+      el.classList.add(useRight ? "side-right" : "side-left");
+      useRight = !useRight;
+      requestAnimationFrame(() => el.classList.add("show"));
+      setTimeout(() => el.classList.remove("show"), 4600);
+    };
+    setTimeout(triggerPeek, 6000);
+    setInterval(triggerPeek, 18000);
   }
 
   function switchTab(name, btn) {
@@ -1062,7 +1216,11 @@ HTML_PAGE = r'''<!DOCTYPE html>
     `).join("");
   }
 
-  function openUploadModal() { document.getElementById("uploadModal").classList.add("open"); }
+  function openUploadModal() {
+    setUploadError("");
+    resetUploadUI();
+    document.getElementById("uploadModal").classList.add("open");
+  }
   function closeUploadModal() { document.getElementById("uploadModal").classList.remove("open"); }
 
   function updateSelectedFiles() {
@@ -1072,25 +1230,85 @@ HTML_PAGE = r'''<!DOCTYPE html>
     note.textContent = `${files.length} file(s) selected: ${Array.from(files).map(f => f.name).join(", ")}`;
   }
 
-  async function uploadCSV() {
-    const fileInput = document.getElementById("csvFile");
-    if (!fileInput.files.length) { showToast("Choose at least one CSV file first"); return; }
-    const fd = new FormData();
-    fd.append("pin", document.getElementById("adminPin").value);
-    fd.append("title", document.getElementById("slateTitle").value || "");
-    for (const f of fileInput.files) {
-      fd.append("files", f);
-    }
+  function setUploadError(msg) {
+    const el = document.getElementById("uploadError");
+    if (!msg) { el.style.display = "none"; el.textContent = ""; return; }
+    el.textContent = msg;
+    el.style.display = "block";
+  }
 
-    const res = await fetch("/api/upload", { method: "POST", body: fd });
-    const data = await res.json();
-    if (!data.ok) { showToast(data.error || "Upload failed"); return; }
-    closeUploadModal();
-    showToast("Slate published live!");
-    loadSlate();
+  function setUploadProgress(pct, label) {
+    const wrap = document.getElementById("uploadProgressWrap");
+    wrap.classList.add("active");
+    document.getElementById("uploadProgressBar").style.width = pct + "%";
+    document.getElementById("footballRunner").style.left = Math.min(Math.max(pct, 4), 96) + "%";
+    document.getElementById("uploadProgressPct").textContent = pct + "%";
+    document.getElementById("uploadProgressText").textContent = label;
+  }
+
+  function resetUploadUI() {
+    document.getElementById("uploadProgressWrap").classList.remove("active");
+    document.getElementById("uploadProgressBar").style.width = "0%";
+    document.getElementById("footballRunner").style.left = "4%";
+    const btn = document.getElementById("btnPublishLive");
+    btn.disabled = false;
+    btn.textContent = "Publish Live";
+    document.getElementById("btnCancelUpload").disabled = false;
+  }
+
+  async function uploadCSV() {
+    setUploadError("");
+    const fileInput = document.getElementById("csvFile");
+    const pin = document.getElementById("adminPin").value.trim();
+    if (!pin) { setUploadError("Please enter the Admin PIN (default: 9210)."); return; }
+    if (!fileInput.files.length) { setUploadError("Please select at least one CSV file first."); return; }
+
+    const btn = document.getElementById("btnPublishLive");
+    const cancelBtn = document.getElementById("btnCancelUpload");
+    btn.disabled = true;
+    cancelBtn.disabled = true;
+    btn.textContent = "Publishing...";
+
+    setUploadProgress(18, "Uploading CSV file(s)...");
+    const t1 = setTimeout(() => setUploadProgress(48, "Parsing & merging player pool..."), 450);
+    const t2 = setTimeout(() => setUploadProgress(78, "Optimizing Top 10 FanDuel lineups..."), 1200);
+    const t3 = setTimeout(() => setUploadProgress(92, "Finalizing & saving live slate..."), 2600);
+
+    try {
+      const fd = new FormData();
+      fd.append("pin", pin);
+      fd.append("title", document.getElementById("slateTitle").value || "");
+      for (const f of fileInput.files) {
+        fd.append("files", f);
+      }
+
+      const res = await fetch("/api/upload", { method: "POST", body: fd });
+      const rawText = await res.text();
+      let data = {};
+      try { data = JSON.parse(rawText); } catch (_) {
+        throw new Error("Server error (" + res.status + "). Please try again.");
+      }
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || ("Upload failed (" + res.status + ")"));
+      }
+
+      clearTimeout(t1); clearTimeout(t2); clearTimeout(t3);
+      setUploadProgress(100, "Touchdown — Published live!");
+      setTimeout(() => {
+        resetUploadUI();
+        closeUploadModal();
+        showToast("Slate published live!");
+        loadSlate();
+      }, 650);
+    } catch (err) {
+      clearTimeout(t1); clearTimeout(t2); clearTimeout(t3);
+      resetUploadUI();
+      setUploadError(err.message || "Upload failed. Check your PIN and CSV format.");
+    }
   }
 
   initMatrixSplash();
+  startPeekMaltese();
   loadSlate();
 </script>
 </body>
