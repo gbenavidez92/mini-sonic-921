@@ -346,7 +346,7 @@ def index():
 
 
 # ============================================================
-# FRONTEND (ADAPTIVE DESKTOP + MOBILE + MATRIX MALTESE + FOOTBALL RUNNER)
+# FRONTEND (ADAPTIVE + MALTESE & AUSSIE PLAYTIME + HIDDEN YOUTUBE LOFI)
 # ============================================================
 HTML_PAGE = r'''<!DOCTYPE html>
 <html lang="en">
@@ -381,6 +381,12 @@ HTML_PAGE = r'''<!DOCTYPE html>
     overflow-x: hidden;
   }
 
+  /* HIDDEN YOUTUBE AUDIO HOST */
+  #ytAudioHost {
+    position: fixed; width: 1px; height: 1px; left: -9999px; top: -9999px;
+    opacity: 0; pointer-events: none; overflow: hidden;
+  }
+
   /* MATRIX SPLASH */
   #matrixSplash {
     position: fixed; inset: 0; z-index: 9999; background: #000;
@@ -391,7 +397,7 @@ HTML_PAGE = r'''<!DOCTYPE html>
   #matrixCanvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0.45; }
   .splash-center { position: relative; z-index: 2; text-align: center; padding: 24px; }
   .splash-dog {
-    width: 150px; height: 150px; margin: 0 auto 10px;
+    width: 155px; height: 155px; margin: 0 auto 10px;
     filter: drop-shadow(0 0 14px rgba(255,255,255,0.65));
   }
   .splash-text {
@@ -417,34 +423,57 @@ HTML_PAGE = r'''<!DOCTYPE html>
   }
   .splash-btn:hover { background: #fff; color: #000; }
 
-  /* MATRIX MALTESE PAW WAVE ANIMATION */
+  /* PAW WAVE & PLAYFUL HOP ANIMATIONS */
   @keyframes pawWave {
     0%, 100% { transform: rotate(0deg); }
     25% { transform: rotate(-24deg); }
     50% { transform: rotate(10deg); }
     75% { transform: rotate(-20deg); }
   }
-  .maltese-paw {
+  .maltese-paw, .aussie-paw {
     transform-origin: 86px 96px;
-    animation: pawWave 1.15s ease-in-out infinite;
+    animation: pawWave 1.1s ease-in-out infinite;
+  }
+  @keyframes playBounce {
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-7px); }
   }
 
-  /* SIDE PEEKING MALTESE (NEVER OBSCURES TEXT) */
-  #peekMaltese {
+  /* DEDICATED BOTTOM DOG PLAY STAGE (RUNS INTO MIDDLE, NEVER OBSCURES TEXT) */
+  #dogPlayStage {
     position: fixed;
-    bottom: 18px;
-    z-index: 40;
-    width: 76px;
+    left: 0; right: 0; bottom: 0;
     height: 76px;
+    z-index: 40;
     pointer-events: none;
-    transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.4s ease;
-    filter: drop-shadow(0 0 10px rgba(255,255,255,0.55));
+    overflow: hidden;
+    background: linear-gradient(180deg, rgba(11,13,16,0) 0%, rgba(11,13,16,0.72) 100%);
+  }
+  .play-dog {
+    position: absolute;
+    bottom: 4px;
+    width: 68px;
+    height: 68px;
+    transition: left 2.4s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.4s ease;
+    filter: drop-shadow(0 0 9px rgba(255,255,255,0.45));
     opacity: 0;
   }
-  #peekMaltese.side-right { right: -6px; transform: translateX(90px); }
-  #peekMaltese.side-right.show { transform: translateX(0); opacity: 0.95; }
-  #peekMaltese.side-left { left: -6px; transform: translateX(-90px) scaleX(-1); }
-  #peekMaltese.side-left.show { transform: translateX(0) scaleX(-1); opacity: 0.95; }
+  .play-dog.playing { animation: playBounce 0.52s ease-in-out infinite; }
+  #playMaltese { left: -90px; }
+  #playAussie { left: calc(100% + 20px); }
+  #playSpark {
+    position: absolute;
+    bottom: 44px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-family: "Courier New", monospace;
+    font-size: 13px;
+    font-weight: 900;
+    color: #22c55e;
+    text-shadow: 0 0 8px rgba(34,197,94,0.85);
+    opacity: 0;
+    transition: opacity 0.35s ease;
+  }
 
   /* HEADER */
   .topbar {
@@ -483,6 +512,7 @@ HTML_PAGE = r'''<!DOCTYPE html>
   .btn:disabled { opacity: 0.55; cursor: not-allowed; }
   .btn-red { background: var(--espn-red); border-color: var(--espn-red); color: #fff; }
   .btn-red:hover { background: var(--espn-red-bright); }
+  .btn-music-on { border-color: var(--green); color: var(--green); }
 
   /* NAV TABS */
   .nav-bar { background: #101319; border-bottom: 1px solid var(--border); }
@@ -497,10 +527,10 @@ HTML_PAGE = r'''<!DOCTYPE html>
   }
   .nav-tab.active { color: #fff; border-bottom-color: var(--espn-red); }
 
-  /* MAIN SHELLS */
-  .app-shell { margin: 0 auto; padding: 16px 16px 76px; }
+  /* MAIN SHELLS (EXTRA BOTTOM PADDING SO DOG STAGE NEVER OBSCURES TEXT) */
+  .app-shell { margin: 0 auto; padding: 16px 16px 108px; }
   body.mode-mobile .app-shell { max-width: 720px; }
-  body.mode-desktop .app-shell { max-width: 1480px; padding: 20px 24px 76px; }
+  body.mode-desktop .app-shell { max-width: 1480px; padding: 20px 24px 108px; }
 
   /* DESKTOP SPLIT LAYOUT */
   .studio-grid { display: block; }
@@ -636,9 +666,7 @@ HTML_PAGE = r'''<!DOCTYPE html>
     display: flex; justify-content: space-between; font-size: 12px;
     color: var(--muted); font-weight: 700; margin-bottom: 4px;
   }
-  .runner-lane {
-    position: relative; width: 100%; height: 34px; overflow: visible;
-  }
+  .runner-lane { position: relative; width: 100%; height: 34px; overflow: visible; }
   @keyframes sprintBob {
     0%, 100% { transform: translate(-50%, 0px) rotate(3deg); }
     50% { transform: translate(-50%, -3px) rotate(-3deg); }
@@ -662,13 +690,16 @@ HTML_PAGE = r'''<!DOCTYPE html>
   .tab-pane.active { display: block; }
   .empty-state { text-align: center; padding: 48px 20px; color: var(--muted); }
   .toast {
-    position: fixed; bottom: 20px; right: 20px; background: #111827; border: 1px solid var(--green);
+    position: fixed; bottom: 84px; right: 20px; background: #111827; border: 1px solid var(--green);
     color: #fff; padding: 10px 16px; border-radius: 9px; font-size: 13px; font-weight: 700;
     display: none; z-index: 300;
   }
 </style>
 </head>
 <body>
+
+<!-- HIDDEN YOUTUBE LOFI PLAYER -->
+<div id="ytAudioHost"><div id="ytPlayer"></div></div>
 
 <!-- MATRIX SPLASH (15s, DEFAULTS TO MOBILE, WITH LARGE WAVING MATRIX MALTESE) -->
 <div id="matrixSplash">
@@ -678,15 +709,19 @@ HTML_PAGE = r'''<!DOCTYPE html>
     <div id="splashType" class="splash-text"></div>
     <div class="splash-sub">MINI SONIC 921 // ESPN DFS STUDIO</div>
     <div class="splash-choice">
-      <button class="splash-btn" onclick="enterApp('desktop')">Launch Desktop Studio</button>
-      <button class="splash-btn" onclick="enterApp('mobile')">Launch Mobile View</button>
+      <button class="splash-btn" onclick="enterApp('desktop', true)">Launch Desktop Studio</button>
+      <button class="splash-btn" onclick="enterApp('mobile', true)">Launch Mobile View</button>
     </div>
     <div class="splash-timer" id="splashTimer">Auto-launching Mobile View in 15s...</div>
   </div>
 </div>
 
-<!-- SIDE PEEKING MATRIX MALTESE -->
-<div id="peekMaltese" class="side-right"></div>
+<!-- DEDICATED BOTTOM PLAY STAGE: MATRIX MALTESE + TRI-COLOR AUSSIE -->
+<div id="dogPlayStage">
+  <div id="playMaltese" class="play-dog"></div>
+  <div id="playSpark">01 ⚡ 10</div>
+  <div id="playAussie" class="play-dog"></div>
+</div>
 
 <!-- HEADER -->
 <div class="topbar">
@@ -699,6 +734,7 @@ HTML_PAGE = r'''<!DOCTYPE html>
       </div>
     </div>
     <div class="header-actions">
+      <button class="btn" id="btnMusicToggle" onclick="toggleMusic()">🔇 Lofi Off</button>
       <div class="mode-switch" title="Switch Desktop or Mobile layout">
         <button id="btnDesktop" onclick="setMode('desktop')">Desktop</button>
         <button id="btnMobile" onclick="setMode('mobile')">Mobile</button>
@@ -829,18 +865,13 @@ HTML_PAGE = r'''<!DOCTYPE html>
       </div>
       <div class="runner-lane">
         <svg id="footballRunner" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <!-- Helmet -->
           <circle cx="22" cy="9" r="5.5" fill="#cc0000" stroke="#ffffff" stroke-width="1.4"/>
           <path d="M25 8 H29 V11 H25" stroke="#e5e7eb" stroke-width="1.3"/>
-          <!-- Jersey / Torso -->
           <path d="M16 15 L25 15 L23 26 L15 26 Z" fill="#ffffff" stroke="#cc0000" stroke-width="1.2"/>
-          <!-- Football tucked under arm -->
           <ellipse cx="26" cy="20" rx="4.5" ry="2.6" fill="#92400e" stroke="#fde68a" stroke-width="1"/>
           <path d="M24 20 H28" stroke="#ffffff" stroke-width="0.9"/>
-          <!-- Running Legs -->
           <path d="M17 26 L11 35" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round"/>
           <path d="M22 26 L29 34" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round"/>
-          <!-- Cleats -->
           <path d="M9 35 H13" stroke="#cc0000" stroke-width="2.4" stroke-linecap="round"/>
           <path d="M28 34 H32" stroke="#cc0000" stroke-width="2.4" stroke-linecap="round"/>
         </svg>
@@ -858,47 +889,149 @@ HTML_PAGE = r'''<!DOCTYPE html>
 
 <div class="toast" id="toast"></div>
 
+<script src="https://www.youtube.com/iframe_api"></script>
 <script>
-  // MATRIX-Y MALTESE SVG (CRISP WHITE + MATRIX CODE ACCENTS + WAVING PAW)
+  // MATRIX-Y MALTESE SVG
   const MALTESE_SVG = `
     <svg viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
-      <!-- Fluffy Maltese Ears -->
       <ellipse cx="32" cy="54" rx="13" ry="21" fill="#f8fafc" stroke="#d1d5db" stroke-width="2" transform="rotate(14 32 54)"/>
       <ellipse cx="88" cy="54" rx="13" ry="21" fill="#f8fafc" stroke="#d1d5db" stroke-width="2" transform="rotate(-14 88 54)"/>
-      <!-- Fluffy Body -->
       <ellipse cx="60" cy="94" rx="26" ry="20" fill="#ffffff" stroke="#d1d5db" stroke-width="2"/>
-      <!-- Fluffy Head -->
       <circle cx="60" cy="54" r="26" fill="#ffffff" stroke="#e5e7eb" stroke-width="2"/>
-      <!-- Top Fluffy Tuft -->
       <path d="M48 31 Q54 20 60 28 Q66 19 72 31" fill="#ffffff" stroke="#e5e7eb" stroke-width="2" stroke-linecap="round"/>
-      <!-- Matrix 01 Collar -->
       <path d="M42 76 Q60 83 78 76" stroke="#cc0000" stroke-width="4" stroke-linecap="round"/>
       <circle cx="60" cy="82" r="3.2" fill="#22c55e"/>
-      <!-- Bright Eyes -->
       <circle cx="50" cy="50" r="3.6" fill="#0b0d10"/>
       <circle cx="70" cy="50" r="3.6" fill="#0b0d10"/>
       <circle cx="51" cy="49" r="1.2" fill="#ffffff"/>
       <circle cx="71" cy="49" r="1.2" fill="#ffffff"/>
-      <!-- Cute Nose & Smile -->
       <ellipse cx="60" cy="58" rx="4.2" ry="3" fill="#0b0d10"/>
       <path d="M55 63 Q60 68 65 63" stroke="#111827" stroke-width="2" stroke-linecap="round"/>
-      <!-- Left Resting Paw -->
       <ellipse cx="45" cy="106" rx="7" ry="5" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.8"/>
-      <!-- Animated Waving Right Paw -->
       <g class="maltese-paw">
         <path d="M80 92 Q96 82 102 68" stroke="#ffffff" stroke-width="10" stroke-linecap="round"/>
         <circle cx="103" cy="66" r="6.5" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.8"/>
         <circle cx="101" cy="64" r="1.3" fill="#94a3b8"/>
         <circle cx="105" cy="64" r="1.3" fill="#94a3b8"/>
       </g>
-      <!-- Tiny Matrix Binary Glints -->
       <text x="12" y="24" fill="#22c55e" font-family="monospace" font-size="9" opacity="0.85">01</text>
       <text x="95" y="26" fill="#22c55e" font-family="monospace" font-size="9" opacity="0.85">10</text>
     </svg>
   `;
 
+  // MATRIX-Y TRI-COLOR AUSTRALIAN SHEPHERD SVG (BLACK / WHITE / COPPER TAN)
+  const AUSSIE_SVG = `
+    <svg viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" style="transform: scaleX(-1);">
+      <!-- Folded Aussie Ears (Black with Copper Trim) -->
+      <path d="M36 36 Q20 40 24 62 Q34 58 40 46 Z" fill="#18181b" stroke="#cbd5e1" stroke-width="1.6"/>
+      <path d="M84 36 Q100 40 96 62 Q86 58 80 46 Z" fill="#18181b" stroke="#cbd5e1" stroke-width="1.6"/>
+      <!-- Body (Black coat + White fluffy chest ruff) -->
+      <ellipse cx="60" cy="95" rx="28" ry="20" fill="#18181b" stroke="#cbd5e1" stroke-width="1.8"/>
+      <ellipse cx="60" cy="90" rx="16" ry="14" fill="#ffffff"/>
+      <!-- Head (Black base + White blaze + Copper cheeks & eyebrows) -->
+      <circle cx="60" cy="53" r="25" fill="#18181b" stroke="#cbd5e1" stroke-width="1.8"/>
+      <!-- White Blaze down forehead & muzzle -->
+      <path d="M56 30 L64 30 L66 56 Q60 66 54 56 Z" fill="#ffffff"/>
+      <ellipse cx="60" cy="62" rx="13" ry="9" fill="#ffffff"/>
+      <!-- Copper Tan Eyebrow Dots & Cheeks -->
+      <ellipse cx="48" cy="43" rx="4.2" ry="2.4" fill="#d97706"/>
+      <ellipse cx="72" cy="43" rx="4.2" ry="2.4" fill="#d97706"/>
+      <ellipse cx="44" cy="59" rx="5.5" ry="4" fill="#d97706"/>
+      <ellipse cx="76" cy="59" rx="5.5" ry="4" fill="#d97706"/>
+      <!-- Bright Eyes -->
+      <circle cx="49" cy="50" r="3.4" fill="#38bdf8"/>
+      <circle cx="71" cy="50" r="3.4" fill="#78350f"/>
+      <circle cx="49" cy="50" r="1.7" fill="#0b0d10"/>
+      <circle cx="71" cy="50" r="1.7" fill="#0b0d10"/>
+      <circle cx="50" cy="49" r="0.9" fill="#ffffff"/>
+      <circle cx="72" cy="49" r="0.9" fill="#ffffff"/>
+      <!-- Nose & Happy Smile -->
+      <ellipse cx="60" cy="58" rx="4.4" ry="3.2" fill="#0b0d10"/>
+      <path d="M55 63 Q60 68 65 63" stroke="#111827" stroke-width="2" stroke-linecap="round"/>
+      <!-- Collar -->
+      <path d="M42 75 Q60 82 78 75" stroke="#22c55e" stroke-width="3.8" stroke-linecap="round"/>
+      <!-- Left Copper/White Paw -->
+      <ellipse cx="44" cy="107" rx="7" ry="5" fill="#d97706" stroke="#ffffff" stroke-width="1.5"/>
+      <!-- Animated Waving Right Paw -->
+      <g class="aussie-paw">
+        <path d="M80 92 Q96 82 102 68" stroke="#d97706" stroke-width="10" stroke-linecap="round"/>
+        <circle cx="103" cy="66" r="6.5" fill="#ffffff" stroke="#d97706" stroke-width="1.8"/>
+      </g>
+      <text x="10" y="24" fill="#22c55e" font-family="monospace" font-size="9" opacity="0.85">11</text>
+      <text x="96" y="26" fill="#22c55e" font-family="monospace" font-size="9" opacity="0.85">01</text>
+    </svg>
+  `;
+
   document.getElementById("splashDogSlot").innerHTML = MALTESE_SVG;
-  document.getElementById("peekMaltese").innerHTML = MALTESE_SVG;
+  document.getElementById("playMaltese").innerHTML = MALTESE_SVG;
+  document.getElementById("playAussie").innerHTML = AUSSIE_SVG;
+
+  // YOUTUBE HIDDEN LOFI BACKGROUND AUDIO
+  let ytPlayer = null;
+  let ytReady = false;
+  let musicPlaying = false;
+  let pendingPlay = false;
+
+  function onYouTubeIframeAPIReady() {
+    ytPlayer = new YT.Player("ytPlayer", {
+      height: "1",
+      width: "1",
+      videoId: "1J4a9cT2lkw",
+      playerVars: {
+        autoplay: 0,
+        controls: 0,
+        loop: 1,
+        playlist: "1J4a9cT2lkw",
+        playsinline: 1,
+      },
+      events: {
+        onReady: () => {
+          ytReady = true;
+          ytPlayer.setVolume(45);
+          if (pendingPlay) startMusic();
+        },
+      },
+    });
+  }
+
+  function updateMusicBtn() {
+    const btn = document.getElementById("btnMusicToggle");
+    if (musicPlaying) {
+      btn.textContent = "🔊 Lofi On";
+      btn.classList.add("btn-music-on");
+    } else {
+      btn.textContent = "🔇 Lofi Off";
+      btn.classList.remove("btn-music-on");
+    }
+  }
+
+  function startMusic() {
+    if (!ytReady || !ytPlayer) { pendingPlay = true; return; }
+    try {
+      ytPlayer.unMute();
+      ytPlayer.playVideo();
+      musicPlaying = true;
+      pendingPlay = false;
+      updateMusicBtn();
+    } catch (_) {}
+  }
+
+  function toggleMusic() {
+    if (!ytReady || !ytPlayer) {
+      pendingPlay = true;
+      showToast("Loading Lofi Beats...");
+      return;
+    }
+    if (musicPlaying) {
+      ytPlayer.pauseVideo();
+      musicPlaying = false;
+    } else {
+      ytPlayer.unMute();
+      ytPlayer.playVideo();
+      musicPlaying = true;
+    }
+    updateMusicBtn();
+  }
 
   let state = {
     slate: null,
@@ -926,12 +1059,13 @@ HTML_PAGE = r'''<!DOCTYPE html>
     localStorage.setItem("ms921_mode", mode);
   }
 
-  function enterApp(chosenMode) {
+  function enterApp(chosenMode, fromUserClick) {
     setMode(chosenMode || "mobile");
     if (splashCountdown) clearInterval(splashCountdown);
     if (splashRain) clearInterval(splashRain);
     sessionStorage.setItem("ms921_splash_seen", "1");
     document.getElementById("matrixSplash").classList.add("hidden");
+    if (fromUserClick) startMusic();
   }
 
   function initMatrixSplash() {
@@ -976,30 +1110,51 @@ HTML_PAGE = r'''<!DOCTYPE html>
     splashCountdown = setInterval(() => {
       secs--;
       if (secs <= 0) {
-        enterApp("mobile");
+        enterApp("mobile", false);
       } else {
         document.getElementById("splashTimer").textContent = `Auto-launching Mobile View in ${secs}s...`;
       }
     }, 1000);
   }
 
-  // PERIODIC SIDE-PEEKING MATRIX MALTESE
-  function startPeekMaltese() {
-    const el = document.getElementById("peekMaltese");
-    let useRight = true;
-    const triggerPeek = () => {
+  // MALTESE & TRI-COLOR AUSSIE RUN INTO THE MIDDLE & PLAY TOGETHER
+  function startDogPlaytime() {
+    const maltese = document.getElementById("playMaltese");
+    const aussie = document.getElementById("playAussie");
+    const spark = document.getElementById("playSpark");
+
+    const runPlayScene = () => {
       if (!document.getElementById("matrixSplash").classList.contains("hidden") &&
           document.getElementById("matrixSplash").style.display !== "none") {
         return;
       }
-      el.classList.remove("side-left", "side-right", "show");
-      el.classList.add(useRight ? "side-right" : "side-left");
-      useRight = !useRight;
-      requestAnimationFrame(() => el.classList.add("show"));
-      setTimeout(() => el.classList.remove("show"), 4600);
+      maltese.style.opacity = "1";
+      aussie.style.opacity = "1";
+      maltese.style.left = "calc(50% - 82px)";
+      aussie.style.left = "calc(50% + 14px)";
+
+      setTimeout(() => {
+        maltese.classList.add("playing");
+        aussie.classList.add("playing");
+        spark.style.opacity = "1";
+      }, 2200);
+
+      setTimeout(() => {
+        maltese.classList.remove("playing");
+        aussie.classList.remove("playing");
+        spark.style.opacity = "0";
+        maltese.style.left = "-90px";
+        aussie.style.left = "calc(100% + 20px)";
+      }, 6400);
+
+      setTimeout(() => {
+        maltese.style.opacity = "0";
+        aussie.style.opacity = "0";
+      }, 8800);
     };
-    setTimeout(triggerPeek, 6000);
-    setInterval(triggerPeek, 18000);
+
+    setTimeout(runPlayScene, 5000);
+    setInterval(runPlayScene, 18000);
   }
 
   function switchTab(name, btn) {
@@ -1308,7 +1463,7 @@ HTML_PAGE = r'''<!DOCTYPE html>
   }
 
   initMatrixSplash();
-  startPeekMaltese();
+  startDogPlaytime();
   loadSlate();
 </script>
 </body>
