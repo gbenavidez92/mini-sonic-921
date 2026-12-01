@@ -25,6 +25,10 @@ def _find_col(df, candidates):
     return None
 
 
+def _clean_str_series(s):
+    return s.fillna("").astype(str).str.strip().replace({"nan": "", "NaN": "", "NAN": "", "None": "", "NONE": ""})
+
+
 def clean_df(df):
     name_col = _find_col(df, ["nickname", "name", "player"])
     pos_col = _find_col(df, ["position", "pos"])
@@ -38,18 +42,18 @@ def clean_df(df):
         raise ValueError("CSV must contain Player/Nickname, Position, and Salary columns.")
 
     out = pd.DataFrame()
-    out["name"] = df[name_col].astype(str).str.strip()
-    out["pos"] = df[pos_col].astype(str).str.strip().str.upper().replace({"DST": "D", "DEF": "D"})
-    out["salary"] = pd.to_numeric(df[sal_col].astype(str).str.replace(r"[^0-9.]", "", regex=True), errors="coerce").fillna(0).astype(int)
+    out["name"] = _clean_str_series(df[name_col])
+    out["pos"] = _clean_str_series(df[pos_col]).str.upper().replace({"DST": "D", "DEF": "D"})
+    out["salary"] = pd.to_numeric(_clean_str_series(df[sal_col]).str.replace(r"[^0-9.]", "", regex=True), errors="coerce").fillna(0).astype(int)
     if proj_col:
-        out["proj"] = pd.to_numeric(df[proj_col], errors="coerce").fillna(0.0)
+        out["proj"] = pd.to_numeric(df[proj_col], errors="coerce").replace([np.inf, -np.inf], np.nan).fillna(0.0).astype(float)
     else:
-        out["proj"] = (out["salary"] / 1000.0) * 2.2
-    out["team"] = df[team_col].astype(str).str.strip().str.upper() if team_col else ""
-    out["opp"] = df[opp_col].astype(str).str.strip().str.upper() if opp_col else ""
-    out["injury"] = df[inj_col].astype(str).str.strip().str.upper().replace({"NAN": "", "NONE": ""}) if inj_col else ""
+        out["proj"] = ((out["salary"] / 1000.0) * 2.2).astype(float)
+    out["team"] = _clean_str_series(df[team_col]).str.upper() if team_col else ""
+    out["opp"] = _clean_str_series(df[opp_col]).str.upper() if opp_col else ""
+    out["injury"] = _clean_str_series(df[inj_col]).str.upper() if inj_col else ""
 
-    out = out[(out["salary"] > 0) & (out["proj"] > 0) & (out["pos"].isin(["QB", "RB", "WR", "TE", "D"]))].copy()
+    out = out[(out["name"] != "") & (out["salary"] > 0) & (out["proj"] > 0) & (out["pos"].isin(["QB", "RB", "WR", "TE", "D"]))].copy()
     out = out.drop_duplicates(subset=["name", "pos", "team"]).reset_index(drop=True)
     return out
 
@@ -69,8 +73,8 @@ def load_and_merge_csvs(file_list):
             proj_col = _find_col(raw, ["proj", "ev", "fppg", "points", "pts"])
             if name_col and proj_col:
                 p_df = pd.DataFrame({
-                    "name_key": raw[name_col].astype(str).str.strip().str.lower(),
-                    "custom_proj": pd.to_numeric(raw[proj_col], errors="coerce"),
+                    "name_key": _clean_str_series(raw[name_col]).str.lower(),
+                    "custom_proj": pd.to_numeric(raw[proj_col], errors="coerce").replace([np.inf, -np.inf], np.nan),
                 }).dropna()
                 proj_only_dfs.append(p_df)
 
@@ -84,9 +88,14 @@ def load_and_merge_csvs(file_list):
         proj_all = pd.concat(proj_only_dfs, ignore_index=True).drop_duplicates(subset=["name_key"], keep="last")
         merged["name_key"] = merged["name"].str.lower().str.strip()
         merged = merged.merge(proj_all, on="name_key", how="left")
-        merged["proj"] = merged["custom_proj"].fillna(merged["proj"])
+        merged["proj"] = merged["custom_proj"].fillna(merged["proj"]).replace([np.inf, -np.inf], np.nan).fillna(0.0).astype(float)
         merged = merged.drop(columns=["name_key", "custom_proj"])
 
+    # Guarantee zero NaN values in any column
+    for col in ["name", "pos", "team", "opp", "injury"]:
+        merged[col] = _clean_str_series(merged[col])
+    merged["salary"] = merged["salary"].fillna(0).astype(int)
+    merged["proj"] = merged["proj"].replace([np.inf, -np.inf], np.nan).fillna(0.0).round(2).astype(float)
     return merged
 
 
@@ -156,7 +165,7 @@ def optimize_lineups(df, num_lineups=10, locked=None, faded=None):
         players_list = []
         counts = {"RB": 0, "WR": 0, "TE": 0}
         for _, r in chosen.iterrows():
-            p = r["pos"]
+            p = str(r["pos"])
             slot = p
             if p == "RB":
                 counts["RB"] += 1
@@ -173,12 +182,12 @@ def optimize_lineups(df, num_lineups=10, locked=None, faded=None):
             players_list.append({
                 "slot": slot,
                 "pos": p,
-                "name": r["name"],
-                "team": r["team"],
-                "opp": r["opp"],
+                "name": str(r["name"]),
+                "team": str(r["team"] or ""),
+                "opp": str(r["opp"] or ""),
                 "salary": int(r["salary"]),
                 "proj": round(float(r["proj"]), 2),
-                "injury": r["injury"],
+                "injury": str(r["injury"] or ""),
             })
 
         order_map = {"QB": 0, "RB": 1, "WR": 2, "TE": 3, "FLEX": 4, "D": 5}
@@ -201,7 +210,7 @@ def optimize_lineups(df, num_lineups=10, locked=None, faded=None):
 
 def save_slate(payload):
     with open(SLATE_FILE, "w", encoding="utf-8") as f:
-        json.dump(payload, f)
+        json.dump(payload, f, allow_nan=False)
 
 
 def load_slate():
@@ -212,6 +221,10 @@ def load_slate():
         except Exception:
             return None
     return None
+
+
+def safe_json(obj, status=200):
+    return Response(json.dumps(obj, allow_nan=False), status=status, mimetype="application/json")
 
 
 # ============================================================
@@ -268,7 +281,7 @@ def fetch_nfl_weather():
 # ============================================================
 @app.route("/manifest.json")
 def manifest():
-    return jsonify({
+    return safe_json({
         "name": "Mini Sonic 921 | ESPN DFS Studio",
         "short_name": "Mini Sonic 921",
         "start_url": "/",
@@ -282,22 +295,22 @@ def manifest():
 def api_get_slate():
     data = load_slate()
     if not data:
-        return jsonify({"ok": False, "message": "No published slate yet."})
-    return jsonify({"ok": True, "slate": data})
+        return safe_json({"ok": False, "message": "No published slate yet."})
+    return safe_json({"ok": True, "slate": data})
 
 
 @app.route("/api/upload", methods=["POST"])
 def api_upload():
     pin = request.form.get("pin", "").strip()
     if pin != ADMIN_PIN:
-        return jsonify({"ok": False, "error": "Invalid Admin PIN."}), 403
+        return safe_json({"ok": False, "error": "Invalid Admin PIN."}, 403)
 
     files = request.files.getlist("files")
     if not files and "file" in request.files:
         files = [request.files["file"]]
     files = [f for f in files if f and f.filename]
     if not files:
-        return jsonify({"ok": False, "error": "No CSV files uploaded."}), 400
+        return safe_json({"ok": False, "error": "No CSV files uploaded."}, 400)
 
     try:
         cleaned = load_and_merge_csvs(files)
@@ -312,16 +325,16 @@ def api_upload():
             "faded": [],
         }
         save_slate(payload)
-        return jsonify({"ok": True, "slate": payload})
+        return safe_json({"ok": True, "slate": payload})
     except Exception as e:
-        return jsonify({"ok": False, "error": str(e)}), 400
+        return safe_json({"ok": False, "error": str(e)}, 400)
 
 
 @app.route("/api/reoptimize", methods=["POST"])
 def api_reoptimize():
     data = load_slate()
     if not data or not data.get("pool"):
-        return jsonify({"ok": False, "error": "No slate loaded."}), 400
+        return safe_json({"ok": False, "error": "No slate loaded."}, 400)
 
     body = request.get_json(silent=True) or {}
     locked = body.get("locked", [])
@@ -330,14 +343,14 @@ def api_reoptimize():
     try:
         df = pd.DataFrame(data["pool"])
         lineups = optimize_lineups(df, num_lineups=10, locked=locked, faded=faded)
-        return jsonify({"ok": True, "lineups": lineups, "locked": locked, "faded": faded})
+        return safe_json({"ok": True, "lineups": lineups, "locked": locked, "faded": faded})
     except Exception as e:
-        return jsonify({"ok": False, "error": str(e)}), 400
+        return safe_json({"ok": False, "error": str(e)}, 400)
 
 
 @app.route("/api/weather", methods=["GET"])
 def api_weather():
-    return jsonify(fetch_nfl_weather())
+    return safe_json(fetch_nfl_weather())
 
 
 @app.route("/")
@@ -381,13 +394,11 @@ HTML_PAGE = r'''<!DOCTYPE html>
     overflow-x: hidden;
   }
 
-  /* HIDDEN YOUTUBE AUDIO HOST */
   #ytAudioHost {
     position: fixed; width: 1px; height: 1px; left: -9999px; top: -9999px;
     opacity: 0; pointer-events: none; overflow: hidden;
   }
 
-  /* MATRIX SPLASH */
   #matrixSplash {
     position: fixed; inset: 0; z-index: 9999; background: #000;
     display: flex; align-items: center; justify-content: center; flex-direction: column;
@@ -423,7 +434,6 @@ HTML_PAGE = r'''<!DOCTYPE html>
   }
   .splash-btn:hover { background: #fff; color: #000; }
 
-  /* PAW WAVE & PLAYFUL HOP ANIMATIONS */
   @keyframes pawWave {
     0%, 100% { transform: rotate(0deg); }
     25% { transform: rotate(-24deg); }
@@ -439,7 +449,6 @@ HTML_PAGE = r'''<!DOCTYPE html>
     50% { transform: translateY(-7px); }
   }
 
-  /* DEDICATED BOTTOM DOG PLAY STAGE (RUNS INTO MIDDLE, NEVER OBSCURES TEXT) */
   #dogPlayStage {
     position: fixed;
     left: 0; right: 0; bottom: 0;
@@ -475,7 +484,6 @@ HTML_PAGE = r'''<!DOCTYPE html>
     transition: opacity 0.35s ease;
   }
 
-  /* HEADER */
   .topbar {
     background: linear-gradient(90deg, #12151b 0%, #1a1f29 100%);
     border-bottom: 3px solid var(--espn-red);
@@ -514,7 +522,6 @@ HTML_PAGE = r'''<!DOCTYPE html>
   .btn-red:hover { background: var(--espn-red-bright); }
   .btn-music-on { border-color: var(--green); color: var(--green); }
 
-  /* NAV TABS */
   .nav-bar { background: #101319; border-bottom: 1px solid var(--border); }
   .nav-inner {
     max-width: 1480px; margin: 0 auto; padding: 0 18px;
@@ -527,18 +534,15 @@ HTML_PAGE = r'''<!DOCTYPE html>
   }
   .nav-tab.active { color: #fff; border-bottom-color: var(--espn-red); }
 
-  /* MAIN SHELLS (EXTRA BOTTOM PADDING SO DOG STAGE NEVER OBSCURES TEXT) */
   .app-shell { margin: 0 auto; padding: 16px 16px 108px; }
   body.mode-mobile .app-shell { max-width: 720px; }
   body.mode-desktop .app-shell { max-width: 1480px; padding: 20px 24px 108px; }
 
-  /* DESKTOP SPLIT LAYOUT */
   .studio-grid { display: block; }
   body.mode-desktop .studio-grid {
     display: grid; grid-template-columns: 310px 1fr; gap: 20px; align-items: start;
   }
 
-  /* LINEUP SELECTOR */
   .lineup-sidebar {
     background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 12px;
   }
@@ -563,7 +567,6 @@ HTML_PAGE = r'''<!DOCTYPE html>
   .lu-ev { color: var(--green); font-weight: 800; font-size: 14px; }
   .lu-sal { color: var(--muted); font-size: 11px; }
 
-  /* KPI ROW */
   .kpi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 14px; }
   body.mode-desktop .kpi-grid { grid-template-columns: repeat(5, 1fr); gap: 12px; }
   .kpi-card {
@@ -572,7 +575,6 @@ HTML_PAGE = r'''<!DOCTYPE html>
   .kpi-label { font-size: 11px; color: var(--muted); text-transform: uppercase; font-weight: 700; }
   .kpi-val { font-size: 21px; font-weight: 900; margin-top: 4px; }
 
-  /* TOOLBAR */
   .stage-toolbar {
     display: flex; justify-content: space-between; align-items: center; gap: 10px;
     flex-wrap: wrap; margin-bottom: 12px;
@@ -585,7 +587,6 @@ HTML_PAGE = r'''<!DOCTYPE html>
   .pill.lock { border-color: var(--green); color: var(--green); }
   .pill.fade { border-color: var(--espn-red); color: #f87171; }
 
-  /* ROSTER TABLE */
   .card {
     background: var(--panel); border: 1px solid var(--border); border-radius: 12px; overflow: hidden;
   }
@@ -615,7 +616,6 @@ HTML_PAGE = r'''<!DOCTYPE html>
   .lf-btn.locked { background: rgba(34,197,94,0.2); border-color: var(--green); color: var(--green); }
   .lf-btn.faded { background: rgba(204,0,0,0.25); border-color: var(--espn-red); color: #f87171; }
 
-  /* COMPARE */
   .compare-controls { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; align-items: center; }
   select {
     background: var(--panel-2); color: #fff; border: 1px solid var(--border);
@@ -625,7 +625,6 @@ HTML_PAGE = r'''<!DOCTYPE html>
   body.mode-desktop .compare-grid { grid-template-columns: repeat(2, 1fr); gap: 18px; }
   .shared-row { background: rgba(34, 197, 94, 0.12); }
 
-  /* WEATHER GRID */
   .weather-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
   body.mode-desktop .weather-grid { grid-template-columns: repeat(3, 1fr); gap: 14px; }
   .w-card { background: var(--panel); border: 1px solid var(--border); border-radius: 11px; padding: 14px; }
@@ -633,11 +632,9 @@ HTML_PAGE = r'''<!DOCTYPE html>
   .w-match { font-weight: 900; font-size: 15px; margin-bottom: 6px; }
   .w-meta { display: flex; gap: 10px; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
 
-  /* EXPOSURE BAR */
   .bar-wrap { background: #0e1117; height: 8px; border-radius: 999px; overflow: hidden; width: 120px; }
   .bar-fill { background: var(--espn-red); height: 100%; }
 
-  /* MODAL + PROGRESS BAR + RUNNING FOOTBALL GUY */
   .modal-bg {
     position: fixed; inset: 0; background: rgba(0,0,0,0.75); z-index: 200;
     display: none; align-items: center; justify-content: center; padding: 16px;
@@ -698,10 +695,8 @@ HTML_PAGE = r'''<!DOCTYPE html>
 </head>
 <body>
 
-<!-- HIDDEN YOUTUBE LOFI PLAYER -->
 <div id="ytAudioHost"><div id="ytPlayer"></div></div>
 
-<!-- MATRIX SPLASH (15s, DEFAULTS TO MOBILE, WITH LARGE WAVING MATRIX MALTESE) -->
 <div id="matrixSplash">
   <canvas id="matrixCanvas"></canvas>
   <div class="splash-center">
@@ -716,14 +711,12 @@ HTML_PAGE = r'''<!DOCTYPE html>
   </div>
 </div>
 
-<!-- DEDICATED BOTTOM PLAY STAGE: MATRIX MALTESE + TRI-COLOR AUSSIE -->
 <div id="dogPlayStage">
   <div id="playMaltese" class="play-dog"></div>
   <div id="playSpark">01 ⚡ 10</div>
   <div id="playAussie" class="play-dog"></div>
 </div>
 
-<!-- HEADER -->
 <div class="topbar">
   <div class="topbar-inner">
     <div class="brand">
@@ -744,7 +737,6 @@ HTML_PAGE = r'''<!DOCTYPE html>
   </div>
 </div>
 
-<!-- TABS -->
 <div class="nav-bar">
   <div class="nav-inner">
     <button class="nav-tab active" onclick="switchTab('lineups', this)">Top 10 Lineups</button>
@@ -754,10 +746,7 @@ HTML_PAGE = r'''<!DOCTYPE html>
   </div>
 </div>
 
-<!-- MAIN SHELL -->
 <div class="app-shell">
-
-  <!-- TAB 1: LINEUPS -->
   <div id="tab-lineups" class="tab-pane active">
     <div class="studio-grid">
       <div class="lineup-sidebar">
@@ -797,7 +786,6 @@ HTML_PAGE = r'''<!DOCTYPE html>
     </div>
   </div>
 
-  <!-- TAB 2: COMPARE -->
   <div id="tab-compare" class="tab-pane">
     <div class="compare-controls">
       <label style="font-size:13px;font-weight:800;">Compare:</label>
@@ -809,7 +797,6 @@ HTML_PAGE = r'''<!DOCTYPE html>
     <div class="compare-grid" id="compareGrid"></div>
   </div>
 
-  <!-- TAB 3: EXPOSURE -->
   <div id="tab-exposure" class="tab-pane">
     <div class="card">
       <table>
@@ -827,7 +814,6 @@ HTML_PAGE = r'''<!DOCTYPE html>
     </div>
   </div>
 
-  <!-- TAB 4: WEATHER -->
   <div id="tab-weather" class="tab-pane">
     <div class="stage-toolbar">
       <div style="font-size:13px;color:var(--muted);" id="weatherMeta">Source: mysportsweather.com/nfl</div>
@@ -837,10 +823,8 @@ HTML_PAGE = r'''<!DOCTYPE html>
       <div class="empty-state">Click Refresh Weather to load live NFL forecasts.</div>
     </div>
   </div>
-
 </div>
 
-<!-- ADMIN UPLOAD MODAL -->
 <div class="modal-bg" id="uploadModal">
   <div class="modal">
     <h3>Publish New FanDuel Slate</h3>
@@ -891,7 +875,6 @@ HTML_PAGE = r'''<!DOCTYPE html>
 
 <script src="https://www.youtube.com/iframe_api"></script>
 <script>
-  // MATRIX-Y MALTESE SVG
   const MALTESE_SVG = `
     <svg viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
       <ellipse cx="32" cy="54" rx="13" ry="21" fill="#f8fafc" stroke="#d1d5db" stroke-width="2" transform="rotate(14 32 54)"/>
@@ -919,40 +902,29 @@ HTML_PAGE = r'''<!DOCTYPE html>
     </svg>
   `;
 
-  // MATRIX-Y TRI-COLOR AUSTRALIAN SHEPHERD SVG (BLACK / WHITE / COPPER TAN)
   const AUSSIE_SVG = `
     <svg viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" style="transform: scaleX(-1);">
-      <!-- Folded Aussie Ears (Black with Copper Trim) -->
       <path d="M36 36 Q20 40 24 62 Q34 58 40 46 Z" fill="#18181b" stroke="#cbd5e1" stroke-width="1.6"/>
       <path d="M84 36 Q100 40 96 62 Q86 58 80 46 Z" fill="#18181b" stroke="#cbd5e1" stroke-width="1.6"/>
-      <!-- Body (Black coat + White fluffy chest ruff) -->
       <ellipse cx="60" cy="95" rx="28" ry="20" fill="#18181b" stroke="#cbd5e1" stroke-width="1.8"/>
       <ellipse cx="60" cy="90" rx="16" ry="14" fill="#ffffff"/>
-      <!-- Head (Black base + White blaze + Copper cheeks & eyebrows) -->
       <circle cx="60" cy="53" r="25" fill="#18181b" stroke="#cbd5e1" stroke-width="1.8"/>
-      <!-- White Blaze down forehead & muzzle -->
       <path d="M56 30 L64 30 L66 56 Q60 66 54 56 Z" fill="#ffffff"/>
       <ellipse cx="60" cy="62" rx="13" ry="9" fill="#ffffff"/>
-      <!-- Copper Tan Eyebrow Dots & Cheeks -->
       <ellipse cx="48" cy="43" rx="4.2" ry="2.4" fill="#d97706"/>
       <ellipse cx="72" cy="43" rx="4.2" ry="2.4" fill="#d97706"/>
       <ellipse cx="44" cy="59" rx="5.5" ry="4" fill="#d97706"/>
       <ellipse cx="76" cy="59" rx="5.5" ry="4" fill="#d97706"/>
-      <!-- Bright Eyes -->
       <circle cx="49" cy="50" r="3.4" fill="#38bdf8"/>
       <circle cx="71" cy="50" r="3.4" fill="#78350f"/>
       <circle cx="49" cy="50" r="1.7" fill="#0b0d10"/>
       <circle cx="71" cy="50" r="1.7" fill="#0b0d10"/>
       <circle cx="50" cy="49" r="0.9" fill="#ffffff"/>
       <circle cx="72" cy="49" r="0.9" fill="#ffffff"/>
-      <!-- Nose & Happy Smile -->
       <ellipse cx="60" cy="58" rx="4.4" ry="3.2" fill="#0b0d10"/>
       <path d="M55 63 Q60 68 65 63" stroke="#111827" stroke-width="2" stroke-linecap="round"/>
-      <!-- Collar -->
       <path d="M42 75 Q60 82 78 75" stroke="#22c55e" stroke-width="3.8" stroke-linecap="round"/>
-      <!-- Left Copper/White Paw -->
       <ellipse cx="44" cy="107" rx="7" ry="5" fill="#d97706" stroke="#ffffff" stroke-width="1.5"/>
-      <!-- Animated Waving Right Paw -->
       <g class="aussie-paw">
         <path d="M80 92 Q96 82 102 68" stroke="#d97706" stroke-width="10" stroke-linecap="round"/>
         <circle cx="103" cy="66" r="6.5" fill="#ffffff" stroke="#d97706" stroke-width="1.8"/>
@@ -966,7 +938,6 @@ HTML_PAGE = r'''<!DOCTYPE html>
   document.getElementById("playMaltese").innerHTML = MALTESE_SVG;
   document.getElementById("playAussie").innerHTML = AUSSIE_SVG;
 
-  // YOUTUBE HIDDEN LOFI BACKGROUND AUDIO
   let ytPlayer = null;
   let ytReady = false;
   let musicPlaying = false;
@@ -1117,7 +1088,6 @@ HTML_PAGE = r'''<!DOCTYPE html>
     }, 1000);
   }
 
-  // MALTESE & TRI-COLOR AUSSIE RUN INTO THE MIDDLE & PLAY TOGETHER
   function startDogPlaytime() {
     const maltese = document.getElementById("playMaltese");
     const aussie = document.getElementById("playAussie");
