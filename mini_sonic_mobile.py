@@ -91,7 +91,6 @@ def load_and_merge_csvs(file_list):
         merged["proj"] = merged["custom_proj"].fillna(merged["proj"]).replace([np.inf, -np.inf], np.nan).fillna(0.0).astype(float)
         merged = merged.drop(columns=["name_key", "custom_proj"])
 
-    # Guarantee zero NaN values in any column
     for col in ["name", "pos", "team", "opp", "injury"]:
         merged[col] = _clean_str_series(merged[col])
     merged["salary"] = merged["salary"].fillna(0).astype(int)
@@ -359,7 +358,7 @@ def index():
 
 
 # ============================================================
-# FRONTEND (ADAPTIVE + MALTESE & AUSSIE PLAYTIME + HIDDEN YOUTUBE LOFI)
+# FRONTEND
 # ============================================================
 HTML_PAGE = r'''<!DOCTYPE html>
 <html lang="en">
@@ -446,37 +445,42 @@ HTML_PAGE = r'''<!DOCTYPE html>
   }
   @keyframes playBounce {
     0%, 100% { transform: translateY(0px); }
-    50% { transform: translateY(-7px); }
+    50% { transform: translateY(-9px); }
   }
 
+  /* BIGGER DOG PLAY STAGE (DEDICATED BOTTOM RUNWAY, NEVER OBSCURES TEXT) */
   #dogPlayStage {
     position: fixed;
     left: 0; right: 0; bottom: 0;
-    height: 76px;
+    height: 106px;
     z-index: 40;
     pointer-events: none;
     overflow: hidden;
-    background: linear-gradient(180deg, rgba(11,13,16,0) 0%, rgba(11,13,16,0.72) 100%);
+    background: linear-gradient(180deg, rgba(11,13,16,0) 0%, rgba(11,13,16,0.75) 100%);
   }
   .play-dog {
     position: absolute;
-    bottom: 4px;
-    width: 68px;
-    height: 68px;
-    transition: left 2.4s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.4s ease;
-    filter: drop-shadow(0 0 9px rgba(255,255,255,0.45));
+    bottom: 6px;
+    width: 94px;
+    height: 94px;
+    transition: left 2.4s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease;
+    filter: drop-shadow(0 0 11px rgba(255,255,255,0.5));
     opacity: 0;
   }
+  .play-dog.running {
+    transition: left 5.2s linear, opacity 0.3s ease;
+    animation: playBounce 0.36s ease-in-out infinite;
+  }
   .play-dog.playing { animation: playBounce 0.52s ease-in-out infinite; }
-  #playMaltese { left: -90px; }
-  #playAussie { left: calc(100% + 20px); }
+  #playMaltese { left: -120px; }
+  #playAussie { left: calc(100% + 30px); }
   #playSpark {
     position: absolute;
-    bottom: 44px;
+    bottom: 62px;
     left: 50%;
     transform: translateX(-50%);
     font-family: "Courier New", monospace;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 900;
     color: #22c55e;
     text-shadow: 0 0 8px rgba(34,197,94,0.85);
@@ -534,9 +538,9 @@ HTML_PAGE = r'''<!DOCTYPE html>
   }
   .nav-tab.active { color: #fff; border-bottom-color: var(--espn-red); }
 
-  .app-shell { margin: 0 auto; padding: 16px 16px 108px; }
+  .app-shell { margin: 0 auto; padding: 16px 16px 132px; }
   body.mode-mobile .app-shell { max-width: 720px; }
-  body.mode-desktop .app-shell { max-width: 1480px; padding: 20px 24px 108px; }
+  body.mode-desktop .app-shell { max-width: 1480px; padding: 20px 24px 132px; }
 
   .studio-grid { display: block; }
   body.mode-desktop .studio-grid {
@@ -687,7 +691,7 @@ HTML_PAGE = r'''<!DOCTYPE html>
   .tab-pane.active { display: block; }
   .empty-state { text-align: center; padding: 48px 20px; color: var(--muted); }
   .toast {
-    position: fixed; bottom: 84px; right: 20px; background: #111827; border: 1px solid var(--green);
+    position: fixed; bottom: 114px; right: 20px; background: #111827; border: 1px solid var(--green);
     color: #fff; padding: 10px 16px; border-radius: 9px; font-size: 13px; font-weight: 700;
     display: none; z-index: 300;
   }
@@ -902,35 +906,36 @@ HTML_PAGE = r'''<!DOCTYPE html>
     </svg>
   `;
 
+  // LIGHTENED TRI-COLOR AUSTRALIAN SHEPHERD (SOFT SLATE BLUE-GRAY / WHITE / WARM GOLDEN COPPER)
   const AUSSIE_SVG = `
-    <svg viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" style="transform: scaleX(-1);">
-      <path d="M36 36 Q20 40 24 62 Q34 58 40 46 Z" fill="#18181b" stroke="#cbd5e1" stroke-width="1.6"/>
-      <path d="M84 36 Q100 40 96 62 Q86 58 80 46 Z" fill="#18181b" stroke="#cbd5e1" stroke-width="1.6"/>
-      <ellipse cx="60" cy="95" rx="28" ry="20" fill="#18181b" stroke="#cbd5e1" stroke-width="1.8"/>
-      <ellipse cx="60" cy="90" rx="16" ry="14" fill="#ffffff"/>
-      <circle cx="60" cy="53" r="25" fill="#18181b" stroke="#cbd5e1" stroke-width="1.8"/>
-      <path d="M56 30 L64 30 L66 56 Q60 66 54 56 Z" fill="#ffffff"/>
-      <ellipse cx="60" cy="62" rx="13" ry="9" fill="#ffffff"/>
-      <ellipse cx="48" cy="43" rx="4.2" ry="2.4" fill="#d97706"/>
-      <ellipse cx="72" cy="43" rx="4.2" ry="2.4" fill="#d97706"/>
-      <ellipse cx="44" cy="59" rx="5.5" ry="4" fill="#d97706"/>
-      <ellipse cx="76" cy="59" rx="5.5" ry="4" fill="#d97706"/>
-      <circle cx="49" cy="50" r="3.4" fill="#38bdf8"/>
-      <circle cx="71" cy="50" r="3.4" fill="#78350f"/>
+    <svg viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
+      <path d="M36 36 Q20 40 24 62 Q34 58 40 46 Z" fill="#64748b" stroke="#e2e8f0" stroke-width="1.8"/>
+      <path d="M84 36 Q100 40 96 62 Q86 58 80 46 Z" fill="#64748b" stroke="#e2e8f0" stroke-width="1.8"/>
+      <ellipse cx="60" cy="95" rx="28" ry="20" fill="#64748b" stroke="#e2e8f0" stroke-width="1.8"/>
+      <ellipse cx="60" cy="90" rx="17" ry="15" fill="#ffffff"/>
+      <circle cx="60" cy="53" r="25" fill="#64748b" stroke="#e2e8f0" stroke-width="1.8"/>
+      <path d="M55 29 L65 29 L67 56 Q60 66 53 56 Z" fill="#ffffff"/>
+      <ellipse cx="60" cy="62" rx="13.5" ry="9.5" fill="#ffffff"/>
+      <ellipse cx="48" cy="43" rx="4.4" ry="2.6" fill="#fbbf24"/>
+      <ellipse cx="72" cy="43" rx="4.4" ry="2.6" fill="#fbbf24"/>
+      <ellipse cx="44" cy="59" rx="5.8" ry="4.2" fill="#f59e0b"/>
+      <ellipse cx="76" cy="59" rx="5.8" ry="4.2" fill="#f59e0b"/>
+      <circle cx="49" cy="50" r="3.6" fill="#7dd3fc"/>
+      <circle cx="71" cy="50" r="3.6" fill="#b45309"/>
       <circle cx="49" cy="50" r="1.7" fill="#0b0d10"/>
       <circle cx="71" cy="50" r="1.7" fill="#0b0d10"/>
       <circle cx="50" cy="49" r="0.9" fill="#ffffff"/>
       <circle cx="72" cy="49" r="0.9" fill="#ffffff"/>
-      <ellipse cx="60" cy="58" rx="4.4" ry="3.2" fill="#0b0d10"/>
-      <path d="M55 63 Q60 68 65 63" stroke="#111827" stroke-width="2" stroke-linecap="round"/>
+      <ellipse cx="60" cy="58" rx="4.4" ry="3.2" fill="#1e293b"/>
+      <path d="M55 63 Q60 68 65 63" stroke="#1e293b" stroke-width="2" stroke-linecap="round"/>
       <path d="M42 75 Q60 82 78 75" stroke="#22c55e" stroke-width="3.8" stroke-linecap="round"/>
-      <ellipse cx="44" cy="107" rx="7" ry="5" fill="#d97706" stroke="#ffffff" stroke-width="1.5"/>
+      <ellipse cx="44" cy="107" rx="7" ry="5" fill="#fbbf24" stroke="#ffffff" stroke-width="1.5"/>
       <g class="aussie-paw">
-        <path d="M80 92 Q96 82 102 68" stroke="#d97706" stroke-width="10" stroke-linecap="round"/>
-        <circle cx="103" cy="66" r="6.5" fill="#ffffff" stroke="#d97706" stroke-width="1.8"/>
+        <path d="M80 92 Q96 82 102 68" stroke="#fbbf24" stroke-width="10" stroke-linecap="round"/>
+        <circle cx="103" cy="66" r="6.5" fill="#ffffff" stroke="#f59e0b" stroke-width="1.8"/>
       </g>
-      <text x="10" y="24" fill="#22c55e" font-family="monospace" font-size="9" opacity="0.85">11</text>
-      <text x="96" y="26" fill="#22c55e" font-family="monospace" font-size="9" opacity="0.85">01</text>
+      <text x="10" y="24" fill="#22c55e" font-family="monospace" font-size="9" opacity="0.9">11</text>
+      <text x="96" y="26" fill="#22c55e" font-family="monospace" font-size="9" opacity="0.9">01</text>
     </svg>
   `;
 
@@ -1088,20 +1093,62 @@ HTML_PAGE = r'''<!DOCTYPE html>
     }, 1000);
   }
 
+  // FIRST APPEARANCE: RUN ACROSS SCREEN TOGETHER; AFTERWARD: SIDE/MIDDLE PLAYTIME
   function startDogPlaytime() {
     const maltese = document.getElementById("playMaltese");
     const aussie = document.getElementById("playAussie");
     const spark = document.getElementById("playSpark");
+    let firstAppearance = true;
 
-    const runPlayScene = () => {
-      if (!document.getElementById("matrixSplash").classList.contains("hidden") &&
-          document.getElementById("matrixSplash").style.display !== "none") {
-        return;
-      }
+    const runAcrossTogether = () => {
+      maltese.classList.remove("playing", "running");
+      aussie.classList.remove("playing", "running");
+      aussie.style.transform = "scaleX(1)";
+      maltese.style.transition = "none";
+      aussie.style.transition = "none";
+      maltese.style.left = "-120px";
+      aussie.style.left = "-230px";
       maltese.style.opacity = "1";
       aussie.style.opacity = "1";
-      maltese.style.left = "calc(50% - 82px)";
-      aussie.style.left = "calc(50% + 14px)";
+
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          maltese.style.transition = "";
+          aussie.style.transition = "";
+          maltese.classList.add("running");
+          aussie.classList.add("running");
+          maltese.style.left = "calc(100% + 140px)";
+          aussie.style.left = "calc(100% + 30px)";
+        });
+      });
+
+      setTimeout(() => {
+        maltese.classList.remove("running");
+        aussie.classList.remove("running");
+        maltese.style.opacity = "0";
+        aussie.style.opacity = "0";
+      }, 5400);
+    };
+
+    const runSideMiddlePlay = () => {
+      maltese.classList.remove("playing", "running");
+      aussie.classList.remove("playing", "running");
+      aussie.style.transform = "scaleX(-1)";
+      maltese.style.transition = "none";
+      aussie.style.transition = "none";
+      maltese.style.left = "-120px";
+      aussie.style.left = "calc(100% + 30px)";
+      maltese.style.opacity = "1";
+      aussie.style.opacity = "1";
+
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          maltese.style.transition = "";
+          aussie.style.transition = "";
+          maltese.style.left = "calc(50% - 108px)";
+          aussie.style.left = "calc(50% + 14px)";
+        });
+      });
 
       setTimeout(() => {
         maltese.classList.add("playing");
@@ -1113,18 +1160,31 @@ HTML_PAGE = r'''<!DOCTYPE html>
         maltese.classList.remove("playing");
         aussie.classList.remove("playing");
         spark.style.opacity = "0";
-        maltese.style.left = "-90px";
-        aussie.style.left = "calc(100% + 20px)";
+        maltese.style.left = "-120px";
+        aussie.style.left = "calc(100% + 30px)";
       }, 6400);
 
       setTimeout(() => {
         maltese.style.opacity = "0";
         aussie.style.opacity = "0";
-      }, 8800);
+      }, 8900);
     };
 
-    setTimeout(runPlayScene, 5000);
-    setInterval(runPlayScene, 18000);
+    const tick = () => {
+      if (!document.getElementById("matrixSplash").classList.contains("hidden") &&
+          document.getElementById("matrixSplash").style.display !== "none") {
+        return;
+      }
+      if (firstAppearance) {
+        firstAppearance = false;
+        runAcrossTogether();
+      } else {
+        runSideMiddlePlay();
+      }
+    };
+
+    setTimeout(tick, 3200);
+    setInterval(tick, 18000);
   }
 
   function switchTab(name, btn) {
