@@ -401,13 +401,18 @@ HTML_PAGE = r'''<!DOCTYPE html>
   #matrixSplash {
     position: fixed; inset: 0; z-index: 9999; background: #000;
     display: flex; align-items: center; justify-content: center; flex-direction: column;
+    padding-top: env(safe-area-inset-top, 44px);
     transition: opacity 0.6s ease;
   }
   #matrixSplash.hidden { opacity: 0; pointer-events: none; }
   #matrixCanvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0.45; }
   .splash-center { position: relative; z-index: 2; text-align: center; padding: 24px; }
+  .splash-dogs-row {
+    display: flex; align-items: center; justify-content: center; gap: 18px;
+    margin: 0 auto 12px;
+  }
   .splash-dog {
-    width: 155px; height: 155px; margin: 0 auto 10px;
+    width: 145px; height: 145px;
     filter: drop-shadow(0 0 14px rgba(255,255,255,0.65));
   }
   .splash-text {
@@ -445,26 +450,26 @@ HTML_PAGE = r'''<!DOCTYPE html>
   }
   @keyframes playBounce {
     0%, 100% { transform: translateY(0px); }
-    50% { transform: translateY(-9px); }
+    50% { transform: translateY(-10px); }
   }
 
-  /* BIGGER DOG PLAY STAGE (DEDICATED BOTTOM RUNWAY, NEVER OBSCURES TEXT) */
+  /* LARGER DOG PLAY STAGE (118px DOGS, DEDICATED BOTTOM RUNWAY, NEVER OBSCURES TEXT) */
   #dogPlayStage {
     position: fixed;
     left: 0; right: 0; bottom: 0;
-    height: 106px;
+    height: 130px;
     z-index: 40;
     pointer-events: none;
     overflow: hidden;
-    background: linear-gradient(180deg, rgba(11,13,16,0) 0%, rgba(11,13,16,0.75) 100%);
+    background: linear-gradient(180deg, rgba(11,13,16,0) 0%, rgba(11,13,16,0.78) 100%);
   }
   .play-dog {
     position: absolute;
     bottom: 6px;
-    width: 94px;
-    height: 94px;
+    width: 118px;
+    height: 118px;
     transition: left 2.4s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease;
-    filter: drop-shadow(0 0 11px rgba(255,255,255,0.5));
+    filter: drop-shadow(0 0 12px rgba(255,255,255,0.5));
     opacity: 0;
   }
   .play-dog.running {
@@ -472,15 +477,15 @@ HTML_PAGE = r'''<!DOCTYPE html>
     animation: playBounce 0.36s ease-in-out infinite;
   }
   .play-dog.playing { animation: playBounce 0.52s ease-in-out infinite; }
-  #playMaltese { left: -120px; }
-  #playAussie { left: calc(100% + 30px); }
+  #playMaltese { left: -145px; }
+  #playAussie { left: calc(100% + 40px); }
   #playSpark {
     position: absolute;
-    bottom: 62px;
+    bottom: 78px;
     left: 50%;
     transform: translateX(-50%);
     font-family: "Courier New", monospace;
-    font-size: 14px;
+    font-size: 15px;
     font-weight: 900;
     color: #22c55e;
     text-shadow: 0 0 8px rgba(34,197,94,0.85);
@@ -488,10 +493,14 @@ HTML_PAGE = r'''<!DOCTYPE html>
     transition: opacity 0.35s ease;
   }
 
+  /* HEADER + IPHONE 16 PRO MAX TOP BEZEL SAFE AREA */
   .topbar {
     background: linear-gradient(90deg, #12151b 0%, #1a1f29 100%);
     border-bottom: 3px solid var(--espn-red);
     position: sticky; top: 0; z-index: 50;
+  }
+  body.mode-mobile .topbar {
+    padding-top: max(env(safe-area-inset-top, 0px), 44px);
   }
   .topbar-inner {
     max-width: 1480px; margin: 0 auto; padding: 12px 18px;
@@ -538,9 +547,9 @@ HTML_PAGE = r'''<!DOCTYPE html>
   }
   .nav-tab.active { color: #fff; border-bottom-color: var(--espn-red); }
 
-  .app-shell { margin: 0 auto; padding: 16px 16px 132px; }
+  .app-shell { margin: 0 auto; padding: 16px 16px 156px; }
   body.mode-mobile .app-shell { max-width: 720px; }
-  body.mode-desktop .app-shell { max-width: 1480px; padding: 20px 24px 132px; }
+  body.mode-desktop .app-shell { max-width: 1480px; padding: 20px 24px 156px; }
 
   .studio-grid { display: block; }
   body.mode-desktop .studio-grid {
@@ -691,7 +700,7 @@ HTML_PAGE = r'''<!DOCTYPE html>
   .tab-pane.active { display: block; }
   .empty-state { text-align: center; padding: 48px 20px; color: var(--muted); }
   .toast {
-    position: fixed; bottom: 114px; right: 20px; background: #111827; border: 1px solid var(--green);
+    position: fixed; bottom: 138px; right: 20px; background: #111827; border: 1px solid var(--green);
     color: #fff; padding: 10px 16px; border-radius: 9px; font-size: 13px; font-weight: 700;
     display: none; z-index: 300;
   }
@@ -704,7 +713,10 @@ HTML_PAGE = r'''<!DOCTYPE html>
 <div id="matrixSplash">
   <canvas id="matrixCanvas"></canvas>
   <div class="splash-center">
-    <div class="splash-dog" id="splashDogSlot"></div>
+    <div class="splash-dogs-row">
+      <div class="splash-dog" id="splashMalteseSlot"></div>
+      <div class="splash-dog" id="splashAussieSlot"></div>
+    </div>
     <div id="splashType" class="splash-text"></div>
     <div class="splash-sub">MINI SONIC 921 // ESPN DFS STUDIO</div>
     <div class="splash-choice">
@@ -906,14 +918,14 @@ HTML_PAGE = r'''<!DOCTYPE html>
     </svg>
   `;
 
-  // LIGHTENED TRI-COLOR AUSTRALIAN SHEPHERD (SOFT SLATE BLUE-GRAY / WHITE / WARM GOLDEN COPPER)
+  // WARM BROWN TRI-COLOR AUSTRALIAN SHEPHERD (CHESTNUT BROWN / WHITE / GOLDEN COPPER)
   const AUSSIE_SVG = `
     <svg viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
-      <path d="M36 36 Q20 40 24 62 Q34 58 40 46 Z" fill="#64748b" stroke="#e2e8f0" stroke-width="1.8"/>
-      <path d="M84 36 Q100 40 96 62 Q86 58 80 46 Z" fill="#64748b" stroke="#e2e8f0" stroke-width="1.8"/>
-      <ellipse cx="60" cy="95" rx="28" ry="20" fill="#64748b" stroke="#e2e8f0" stroke-width="1.8"/>
+      <path d="M36 36 Q20 40 24 62 Q34 58 40 46 Z" fill="#8b5a2b" stroke="#f3e8d2" stroke-width="1.8"/>
+      <path d="M84 36 Q100 40 96 62 Q86 58 80 46 Z" fill="#8b5a2b" stroke="#f3e8d2" stroke-width="1.8"/>
+      <ellipse cx="60" cy="95" rx="28" ry="20" fill="#8b5a2b" stroke="#f3e8d2" stroke-width="1.8"/>
       <ellipse cx="60" cy="90" rx="17" ry="15" fill="#ffffff"/>
-      <circle cx="60" cy="53" r="25" fill="#64748b" stroke="#e2e8f0" stroke-width="1.8"/>
+      <circle cx="60" cy="53" r="25" fill="#8b5a2b" stroke="#f3e8d2" stroke-width="1.8"/>
       <path d="M55 29 L65 29 L67 56 Q60 66 53 56 Z" fill="#ffffff"/>
       <ellipse cx="60" cy="62" rx="13.5" ry="9.5" fill="#ffffff"/>
       <ellipse cx="48" cy="43" rx="4.4" ry="2.6" fill="#fbbf24"/>
@@ -926,8 +938,8 @@ HTML_PAGE = r'''<!DOCTYPE html>
       <circle cx="71" cy="50" r="1.7" fill="#0b0d10"/>
       <circle cx="50" cy="49" r="0.9" fill="#ffffff"/>
       <circle cx="72" cy="49" r="0.9" fill="#ffffff"/>
-      <ellipse cx="60" cy="58" rx="4.4" ry="3.2" fill="#1e293b"/>
-      <path d="M55 63 Q60 68 65 63" stroke="#1e293b" stroke-width="2" stroke-linecap="round"/>
+      <ellipse cx="60" cy="58" rx="4.4" ry="3.2" fill="#451a03"/>
+      <path d="M55 63 Q60 68 65 63" stroke="#451a03" stroke-width="2" stroke-linecap="round"/>
       <path d="M42 75 Q60 82 78 75" stroke="#22c55e" stroke-width="3.8" stroke-linecap="round"/>
       <ellipse cx="44" cy="107" rx="7" ry="5" fill="#fbbf24" stroke="#ffffff" stroke-width="1.5"/>
       <g class="aussie-paw">
@@ -939,7 +951,8 @@ HTML_PAGE = r'''<!DOCTYPE html>
     </svg>
   `;
 
-  document.getElementById("splashDogSlot").innerHTML = MALTESE_SVG;
+  document.getElementById("splashMalteseSlot").innerHTML = MALTESE_SVG;
+  document.getElementById("splashAussieSlot").innerHTML = AUSSIE_SVG;
   document.getElementById("playMaltese").innerHTML = MALTESE_SVG;
   document.getElementById("playAussie").innerHTML = AUSSIE_SVG;
 
@@ -1093,7 +1106,6 @@ HTML_PAGE = r'''<!DOCTYPE html>
     }, 1000);
   }
 
-  // FIRST APPEARANCE: RUN ACROSS SCREEN TOGETHER; AFTERWARD: SIDE/MIDDLE PLAYTIME
   function startDogPlaytime() {
     const maltese = document.getElementById("playMaltese");
     const aussie = document.getElementById("playAussie");
@@ -1106,8 +1118,8 @@ HTML_PAGE = r'''<!DOCTYPE html>
       aussie.style.transform = "scaleX(1)";
       maltese.style.transition = "none";
       aussie.style.transition = "none";
-      maltese.style.left = "-120px";
-      aussie.style.left = "-230px";
+      maltese.style.left = "-145px";
+      aussie.style.left = "-275px";
       maltese.style.opacity = "1";
       aussie.style.opacity = "1";
 
@@ -1117,7 +1129,7 @@ HTML_PAGE = r'''<!DOCTYPE html>
           aussie.style.transition = "";
           maltese.classList.add("running");
           aussie.classList.add("running");
-          maltese.style.left = "calc(100% + 140px)";
+          maltese.style.left = "calc(100% + 160px)";
           aussie.style.left = "calc(100% + 30px)";
         });
       });
@@ -1136,8 +1148,8 @@ HTML_PAGE = r'''<!DOCTYPE html>
       aussie.style.transform = "scaleX(-1)";
       maltese.style.transition = "none";
       aussie.style.transition = "none";
-      maltese.style.left = "-120px";
-      aussie.style.left = "calc(100% + 30px)";
+      maltese.style.left = "-145px";
+      aussie.style.left = "calc(100% + 40px)";
       maltese.style.opacity = "1";
       aussie.style.opacity = "1";
 
@@ -1145,8 +1157,8 @@ HTML_PAGE = r'''<!DOCTYPE html>
         requestAnimationFrame(() => {
           maltese.style.transition = "";
           aussie.style.transition = "";
-          maltese.style.left = "calc(50% - 108px)";
-          aussie.style.left = "calc(50% + 14px)";
+          maltese.style.left = "calc(50% - 130px)";
+          aussie.style.left = "calc(50% + 12px)";
         });
       });
 
@@ -1160,8 +1172,8 @@ HTML_PAGE = r'''<!DOCTYPE html>
         maltese.classList.remove("playing");
         aussie.classList.remove("playing");
         spark.style.opacity = "0";
-        maltese.style.left = "-120px";
-        aussie.style.left = "calc(100% + 30px)";
+        maltese.style.left = "-145px";
+        aussie.style.left = "calc(100% + 40px)";
       }, 6400);
 
       setTimeout(() => {
