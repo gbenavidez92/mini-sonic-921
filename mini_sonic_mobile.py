@@ -358,7 +358,7 @@ def index():
 
 
 # ============================================================
-# FRONTEND (PERMANENT TOP CATCH BANNER + 2D MALTESE RUSH MINI-GAME)
+# FRONTEND (SILKY 60/120FPS DELTA-TIME MALTESE RUSH + SWIPE)
 # ============================================================
 HTML_PAGE = r'''<!DOCTYPE html>
 <html lang="en">
@@ -398,7 +398,6 @@ HTML_PAGE = r'''<!DOCTYPE html>
     opacity: 0; pointer-events: none; overflow: hidden;
   }
 
-  /* MATRIX SPLASH */
   #matrixSplash {
     position: fixed; inset: 0; z-index: 9999; background: #000;
     display: flex; align-items: center; justify-content: center; flex-direction: column;
@@ -450,7 +449,6 @@ HTML_PAGE = r'''<!DOCTYPE html>
     animation: pawWave 1.1s ease-in-out infinite;
   }
 
-  /* PERMANENT TOP DOG CATCH BANNER */
   .catch-banner {
     position: relative;
     height: 116px;
@@ -485,6 +483,7 @@ HTML_PAGE = r'''<!DOCTYPE html>
     height: 18px;
     z-index: 3;
     pointer-events: none;
+    will-change: transform, left, bottom;
     filter: drop-shadow(0 2px 6px rgba(0,0,0,0.6));
   }
   .catch-label {
@@ -500,7 +499,6 @@ HTML_PAGE = r'''<!DOCTYPE html>
     pointer-events: none;
   }
 
-  /* HEADER + IPHONE 16 PRO MAX TOP BEZEL SAFE AREA */
   .topbar {
     background: linear-gradient(90deg, #12151b 0%, #1a1f29 100%);
     border-bottom: 3px solid var(--espn-red);
@@ -656,19 +654,18 @@ HTML_PAGE = r'''<!DOCTYPE html>
   .bar-fill { background: var(--espn-red); height: 100%; }
 
   /* MALTESE RUSH MINI-GAME */
-  .game-wrap {
-    max-width: 520px; margin: 0 auto; text-align: center;
-  }
+  .game-wrap { max-width: 520px; margin: 0 auto; text-align: center; }
   .game-hud {
     display: flex; justify-content: space-between; align-items: center;
     background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
     padding: 10px 14px; margin-bottom: 12px; font-weight: 800; font-size: 14px;
   }
   #rushCanvas {
-    width: 100%; max-width: 460px; height: auto;
+    width: 100%; max-width: 440px; height: auto;
     border-radius: 12px; border: 2px solid var(--border);
     background: #14532d; display: block; margin: 0 auto;
     touch-action: none;
+    will-change: transform;
   }
   .game-controls {
     display: flex; gap: 12px; justify-content: center; margin-top: 12px; flex-wrap: wrap;
@@ -680,7 +677,6 @@ HTML_PAGE = r'''<!DOCTYPE html>
   }
   .game-touch-btn:active { background: var(--espn-red); border-color: var(--espn-red); }
 
-  /* MODAL + PROGRESS BAR */
   .modal-bg {
     position: fixed; inset: 0; background: rgba(0,0,0,0.75); z-index: 200;
     display: none; align-items: center; justify-content: center; padding: 16px;
@@ -792,7 +788,6 @@ HTML_PAGE = r'''<!DOCTYPE html>
 
 <div class="app-shell">
 
-  <!-- PERMANENT TOP BANNER: MALTESE & BROWN AUSSIE PLAYING CATCH -->
   <div class="catch-banner" id="catchBanner">
     <div class="catch-label">MINI SONIC 921 // WARMUP CATCH</div>
     <div class="catch-dog left" id="catchMaltese"></div>
@@ -804,7 +799,6 @@ HTML_PAGE = r'''<!DOCTYPE html>
     <div class="catch-dog right" id="catchAussie"></div>
   </div>
 
-  <!-- TAB 1: LINEUPS -->
   <div id="tab-lineups" class="tab-pane active">
     <div class="studio-grid">
       <div class="lineup-sidebar">
@@ -844,7 +838,6 @@ HTML_PAGE = r'''<!DOCTYPE html>
     </div>
   </div>
 
-  <!-- TAB 2: COMPARE -->
   <div id="tab-compare" class="tab-pane">
     <div class="compare-controls">
       <label style="font-size:13px;font-weight:800;">Compare:</label>
@@ -856,7 +849,6 @@ HTML_PAGE = r'''<!DOCTYPE html>
     <div class="compare-grid" id="compareGrid"></div>
   </div>
 
-  <!-- TAB 3: EXPOSURE -->
   <div id="tab-exposure" class="tab-pane">
     <div class="card">
       <table>
@@ -874,7 +866,6 @@ HTML_PAGE = r'''<!DOCTYPE html>
     </div>
   </div>
 
-  <!-- TAB 4: WEATHER -->
   <div id="tab-weather" class="tab-pane">
     <div class="stage-toolbar">
       <div style="font-size:13px;color:var(--muted);" id="weatherMeta">Source: mysportsweather.com/nfl</div>
@@ -885,7 +876,6 @@ HTML_PAGE = r'''<!DOCTYPE html>
     </div>
   </div>
 
-  <!-- TAB 5: MALTESE RUSH 2D FOOTBALL MINI-GAME -->
   <div id="tab-game" class="tab-pane">
     <div class="game-wrap">
       <div class="game-hud">
@@ -896,7 +886,7 @@ HTML_PAGE = r'''<!DOCTYPE html>
       </div>
       <canvas id="rushCanvas" width="420" height="540"></canvas>
       <div style="font-size:12px;color:var(--muted);margin-top:8px;">
-        Use <b>A</b> (Left) and <b>D</b> (Right) on keyboard, or tap the buttons below!
+        Swipe left/right on the field on iPhone, or use <b>A</b> / <b>D</b> on keyboard!
       </div>
       <div class="game-controls">
         <button class="game-touch-btn" id="btnLeft">◀ LEFT (A)</button>
@@ -907,7 +897,6 @@ HTML_PAGE = r'''<!DOCTYPE html>
 
 </div>
 
-<!-- ADMIN UPLOAD MODAL -->
 <div class="modal-bg" id="uploadModal">
   <div class="modal">
     <h3>Publish New FanDuel Slate</h3>
@@ -1022,7 +1011,6 @@ HTML_PAGE = r'''<!DOCTYPE html>
   document.getElementById("catchMaltese").innerHTML = MALTESE_SVG;
   document.getElementById("catchAussie").innerHTML = AUSSIE_SVG;
 
-  // PERMANENT TOP CATCH FOOTBALL ARC ANIMATION
   function startCatchAnimation() {
     const banner = document.getElementById("catchBanner");
     const ball = document.getElementById("catchBall");
@@ -1033,7 +1021,7 @@ HTML_PAGE = r'''<!DOCTYPE html>
       if (!start) start = ts;
       const elapsed = ts - start;
       const cycle = Math.floor(elapsed / duration);
-      const t = (elapsed % duration) / duration; // 0 -> 1
+      const t = (elapsed % duration) / duration;
       const forward = cycle % 2 === 0;
       const p = forward ? t : (1 - t);
 
@@ -1053,7 +1041,6 @@ HTML_PAGE = r'''<!DOCTYPE html>
     requestAnimationFrame(step);
   }
 
-  // YOUTUBE HIDDEN LOFI AUDIO
   let ytPlayer = null;
   let ytReady = false;
   let musicPlaying = false;
@@ -1190,21 +1177,25 @@ HTML_PAGE = r'''<!DOCTYPE html>
   }
 
   // ============================================================
-  // 2D MALTESE RUSH MINI-GAME (A = LEFT, D = RIGHT)
+  // 2D MALTESE RUSH (DELTA-TIME SMOOTH + SLOWER START + +SPEED EVERY 100 YDS + SWIPE)
   // ============================================================
   const rush = {
     running: false,
     over: false,
     playerX: 210,
+    targetX: null,
     playerY: 455,
     keys: { left: false, right: false },
     tacklers: [],
     yards: 0,
+    lastDisplayedYards: -1,
     tds: 0,
     best: parseInt(localStorage.getItem("ms921_rush_best") || "0", 10),
     scrollY: 0,
-    spawnTimer: 0,
-    speed: 3.4,
+    spawnAcc: 0,
+    baseSpeed: 135,   // pixels/sec — smooth, readable start
+    speed: 135,
+    lastTs: 0,
     rafId: null,
   };
 
@@ -1212,8 +1203,8 @@ HTML_PAGE = r'''<!DOCTYPE html>
 
   window.addEventListener("keydown", (e) => {
     const k = e.key.toLowerCase();
-    if (k === "a" || e.key === "ArrowLeft") rush.keys.left = true;
-    if (k === "d" || e.key === "ArrowRight") rush.keys.right = true;
+    if (k === "a" || e.key === "ArrowLeft") { rush.keys.left = true; rush.targetX = null; }
+    if (k === "d" || e.key === "ArrowRight") { rush.keys.right = true; rush.targetX = null; }
   });
   window.addEventListener("keyup", (e) => {
     const k = e.key.toLowerCase();
@@ -1223,7 +1214,7 @@ HTML_PAGE = r'''<!DOCTYPE html>
 
   function bindTouchHold(id, dir) {
     const el = document.getElementById(id);
-    const on = (e) => { e.preventDefault(); rush.keys[dir] = true; };
+    const on = (e) => { e.preventDefault(); rush.keys[dir] = true; rush.targetX = null; };
     const off = (e) => { e.preventDefault(); rush.keys[dir] = false; };
     el.addEventListener("mousedown", on);
     el.addEventListener("mouseup", off);
@@ -1234,41 +1225,62 @@ HTML_PAGE = r'''<!DOCTYPE html>
   bindTouchHold("btnLeft", "left");
   bindTouchHold("btnRight", "right");
 
+  // DIRECT SWIPE / DRAG LEFT & RIGHT ON THE CANVAS FOR MOBILE
+  (function bindCanvasSwipe() {
+    const canvas = document.getElementById("rushCanvas");
+    let lastTouchX = null;
+    canvas.addEventListener("touchstart", (e) => {
+      if (!e.touches.length) return;
+      e.preventDefault();
+      lastTouchX = e.touches[0].clientX;
+    }, { passive: false });
+
+    canvas.addEventListener("touchmove", (e) => {
+      if (!e.touches.length || lastTouchX === null) return;
+      e.preventDefault();
+      const rect = canvas.getBoundingClientRect();
+      const scaleX = canvas.width / Math.max(rect.width, 1);
+      const dx = (e.touches[0].clientX - lastTouchX) * scaleX * 1.25;
+      lastTouchX = e.touches[0].clientX;
+      rush.playerX = Math.max(36, Math.min(canvas.width - 36, rush.playerX + dx));
+    }, { passive: false });
+
+    canvas.addEventListener("touchend", () => { lastTouchX = null; });
+  })();
+
   function startRushGame() {
     if (rush.rafId) cancelAnimationFrame(rush.rafId);
     rush.running = true;
     rush.over = false;
     rush.playerX = 210;
+    rush.targetX = null;
     rush.tacklers = [];
     rush.yards = 0;
+    rush.lastDisplayedYards = 0;
     rush.tds = 0;
     rush.scrollY = 0;
-    rush.spawnTimer = 0;
-    rush.speed = 3.5;
+    rush.spawnAcc = 0;
+    rush.speed = rush.baseSpeed;
+    rush.lastTs = performance.now();
     document.getElementById("hudYards").textContent = "0";
     document.getElementById("hudTDs").textContent = "0";
-    rushLoop();
+    rush.rafId = requestAnimationFrame(rushLoop);
   }
 
   function drawMalteseCanvas(ctx, x, y) {
     ctx.save();
     ctx.translate(x, y);
-    // Fluffy ears
     ctx.fillStyle = "#f1f5f9";
     ctx.beginPath(); ctx.ellipse(-15, -4, 7, 11, 0.25, 0, Math.PI * 2); ctx.fill();
     ctx.beginPath(); ctx.ellipse(15, -4, 7, 11, -0.25, 0, Math.PI * 2); ctx.fill();
-    // Body & Head
     ctx.fillStyle = "#ffffff";
     ctx.beginPath(); ctx.ellipse(0, 12, 15, 13, 0, 0, Math.PI * 2); ctx.fill();
     ctx.beginPath(); ctx.arc(0, -6, 15, 0, Math.PI * 2); ctx.fill();
-    // Red collar
     ctx.strokeStyle = "#cc0000"; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.moveTo(-10, 5); ctx.lineTo(10, 5); ctx.stroke();
-    // Eyes & nose
     ctx.fillStyle = "#0b0d10";
     ctx.beginPath(); ctx.arc(-5, -8, 2.2, 0, Math.PI * 2); ctx.arc(5, -8, 2.2, 0, Math.PI * 2); ctx.fill();
     ctx.beginPath(); ctx.ellipse(0, -3, 2.8, 2, 0, 0, Math.PI * 2); ctx.fill();
-    // Football tucked on right side
     ctx.fillStyle = "#92400e";
     ctx.strokeStyle = "#fde68a"; ctx.lineWidth = 1.4;
     ctx.beginPath(); ctx.ellipse(15, 10, 8, 5, -0.3, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
@@ -1278,65 +1290,67 @@ HTML_PAGE = r'''<!DOCTYPE html>
   function drawAussieTackler(ctx, x, y) {
     ctx.save();
     ctx.translate(x, y);
-    // Brown ears
     ctx.fillStyle = "#8b5a2b";
     ctx.beginPath(); ctx.ellipse(-15, -6, 7, 10, 0.3, 0, Math.PI * 2); ctx.fill();
     ctx.beginPath(); ctx.ellipse(15, -6, 7, 10, -0.3, 0, Math.PI * 2); ctx.fill();
-    // Brown body + white chest
     ctx.beginPath(); ctx.ellipse(0, 12, 16, 13, 0, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = "#ffffff";
     ctx.beginPath(); ctx.ellipse(0, 10, 9, 9, 0, 0, Math.PI * 2); ctx.fill();
-    // Brown head + white blaze
     ctx.fillStyle = "#8b5a2b";
     ctx.beginPath(); ctx.arc(0, -5, 15, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(-3, -18, 6, 14);
-    // Copper eyebrows
     ctx.fillStyle = "#fbbf24";
     ctx.fillRect(-9, -12, 5, 2.5);
     ctx.fillRect(4, -12, 5, 2.5);
-    // Eyes & nose
     ctx.fillStyle = "#0b0d10";
     ctx.beginPath(); ctx.arc(-5, -6, 2.2, 0, Math.PI * 2); ctx.arc(5, -6, 2.2, 0, Math.PI * 2); ctx.fill();
     ctx.beginPath(); ctx.ellipse(0, -1, 2.8, 2, 0, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
 
-  function rushLoop() {
+  function rushLoop(ts) {
     const canvas = document.getElementById("rushCanvas");
     const ctx = canvas.getContext("2d");
     const W = canvas.width, H = canvas.height;
+    const dt = Math.min((ts - rush.lastTs) / 1000, 0.05);
+    rush.lastTs = ts;
 
     if (rush.running) {
-      if (rush.keys.left) rush.playerX = Math.max(36, rush.playerX - 5.2);
-      if (rush.keys.right) rush.playerX = Math.min(W - 36, rush.playerX + 5.2);
+      const moveSpeed = 260;
+      if (rush.keys.left) rush.playerX = Math.max(36, rush.playerX - moveSpeed * dt);
+      if (rush.keys.right) rush.playerX = Math.min(W - 36, rush.playerX + moveSpeed * dt);
 
-      rush.scrollY = (rush.scrollY + rush.speed) % 60;
-      rush.yards += rush.speed * 0.06;
+      rush.scrollY = (rush.scrollY + rush.speed * dt) % 60;
+      rush.yards += (rush.speed * dt) * 0.085;
+
       const wholeYards = Math.floor(rush.yards);
-      const newTDs = Math.floor(wholeYards / 100);
-      if (newTDs > rush.tds) {
-        rush.tds = newTDs;
-        rush.speed = Math.min(rush.speed + 0.45, 7.5);
-        showToast("TOUCHDOWN! Speed Boost!");
+      if (wholeYards !== rush.lastDisplayedYards) {
+        rush.lastDisplayedYards = wholeYards;
+        document.getElementById("hudYards").textContent = wholeYards;
+        const newTDs = Math.floor(wholeYards / 100);
+        if (newTDs > rush.tds) {
+          rush.tds = newTDs;
+          rush.speed = Math.min(rush.baseSpeed + rush.tds * 32, 360);
+          document.getElementById("hudTDs").textContent = rush.tds;
+          showToast(`TOUCHDOWN #${rush.tds}! Speed Increased!`);
+        }
       }
-      document.getElementById("hudYards").textContent = wholeYards;
-      document.getElementById("hudTDs").textContent = rush.tds;
 
-      rush.spawnTimer++;
-      const spawnInterval = Math.max(26, 54 - rush.tds * 4);
-      if (rush.spawnTimer >= spawnInterval) {
-        rush.spawnTimer = 0;
-        const laneX = 42 + Math.random() * (W - 84);
-        rush.tacklers.push({ x: laneX, y: -30, vy: rush.speed + 0.9 + Math.random() * 1.1 });
+      rush.spawnAcc += dt;
+      const spawnInterval = Math.max(0.55, 1.15 - rush.tds * 0.09);
+      if (rush.spawnAcc >= spawnInterval) {
+        rush.spawnAcc = 0;
+        const laneX = 44 + Math.random() * (W - 88);
+        rush.tacklers.push({ x: laneX, y: -30, vy: rush.speed + 24 + Math.random() * 28 });
       }
 
       for (let i = rush.tacklers.length - 1; i >= 0; i--) {
         const t = rush.tacklers[i];
-        t.y += t.vy;
+        t.y += t.vy * dt;
         const dx = t.x - rush.playerX;
         const dy = t.y - rush.playerY;
-        if (Math.hypot(dx, dy) < 28) {
+        if (dx * dx + dy * dy < 729) { // 27px radius
           rush.running = false;
           rush.over = true;
           if (wholeYards > rush.best) {
@@ -1356,23 +1370,25 @@ HTML_PAGE = r'''<!DOCTYPE html>
     for (let y = -60 + rush.scrollY; y < H; y += 120) {
       ctx.fillRect(0, y, W, 60);
     }
-    // Sidelines
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, 10, H);
     ctx.fillRect(W - 10, 0, 10, H);
-    // Yard lines & hashes
-    ctx.strokeStyle = "rgba(255,255,255,0.65)";
+
+    ctx.strokeStyle = "rgba(255,255,255,0.6)";
     ctx.lineWidth = 2;
+    ctx.beginPath();
     for (let y = -60 + rush.scrollY; y < H; y += 60) {
-      ctx.beginPath(); ctx.moveTo(10, y); ctx.lineTo(W - 10, y); ctx.stroke();
+      ctx.moveTo(10, y); ctx.lineTo(W - 10, y);
       for (let h = 15; h < 60; h += 15) {
-        ctx.beginPath(); ctx.moveTo(135, y + h); ctx.lineTo(145, y + h); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(W - 145, y + h); ctx.lineTo(W - 135, y + h); ctx.stroke();
+        ctx.moveTo(135, y + h); ctx.lineTo(145, y + h);
+        ctx.moveTo(W - 145, y + h); ctx.lineTo(W - 135, y + h);
       }
     }
+    ctx.stroke();
 
-    // Draw Tacklers & Maltese
-    rush.tacklers.forEach(t => drawAussieTackler(ctx, t.x, t.y));
+    for (let i = 0; i < rush.tacklers.length; i++) {
+      drawAussieTackler(ctx, rush.tacklers[i].x, rush.tacklers[i].y);
+    }
     drawMalteseCanvas(ctx, rush.playerX, rush.playerY);
 
     if (rush.over) {
@@ -1387,17 +1403,14 @@ HTML_PAGE = r'''<!DOCTYPE html>
       ctx.fillText(`Total Yards: ${Math.floor(rush.yards)}  •  TDs: ${rush.tds}`, W / 2, H / 2 + 14);
       ctx.fillStyle = "#9aa4b2";
       ctx.font = "600 13px sans-serif";
-      ctx.fillText("Click 'New Drive' to play again!", W / 2, H / 2 + 44);
+      ctx.fillText("Tap 'New Drive' to play again!", W / 2, H / 2 + 44);
     }
 
-    if (rush.running || rush.over) {
-      if (rush.running) rush.rafId = requestAnimationFrame(rushLoop);
+    if (rush.running) {
+      rush.rafId = requestAnimationFrame(rushLoop);
     }
   }
 
-  // ============================================================
-  // DFS DATA & UI LOGIC
-  // ============================================================
   async function loadSlate() {
     const res = await fetch("/api/slate");
     const data = await res.json();
