@@ -358,7 +358,7 @@ def index():
 
 
 # ============================================================
-# FRONTEND
+# FRONTEND (PERMANENT TOP CATCH BANNER + 2D MALTESE RUSH MINI-GAME)
 # ============================================================
 HTML_PAGE = r'''<!DOCTYPE html>
 <html lang="en">
@@ -398,6 +398,7 @@ HTML_PAGE = r'''<!DOCTYPE html>
     opacity: 0; pointer-events: none; overflow: hidden;
   }
 
+  /* MATRIX SPLASH */
   #matrixSplash {
     position: fixed; inset: 0; z-index: 9999; background: #000;
     display: flex; align-items: center; justify-content: center; flex-direction: column;
@@ -448,49 +449,55 @@ HTML_PAGE = r'''<!DOCTYPE html>
     transform-origin: 86px 96px;
     animation: pawWave 1.1s ease-in-out infinite;
   }
-  @keyframes playBounce {
-    0%, 100% { transform: translateY(0px); }
-    50% { transform: translateY(-10px); }
-  }
 
-  /* LARGER DOG PLAY STAGE (118px DOGS, DEDICATED BOTTOM RUNWAY, NEVER OBSCURES TEXT) */
-  #dogPlayStage {
-    position: fixed;
-    left: 0; right: 0; bottom: 0;
-    height: 130px;
-    z-index: 40;
-    pointer-events: none;
+  /* PERMANENT TOP DOG CATCH BANNER */
+  .catch-banner {
+    position: relative;
+    height: 116px;
+    margin-bottom: 16px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background:
+      repeating-linear-gradient(90deg, rgba(255,255,255,0.04) 0px, rgba(255,255,255,0.04) 2px, transparent 2px, transparent 56px),
+      linear-gradient(180deg, #0d1f14 0%, #0b1610 100%);
     overflow: hidden;
-    background: linear-gradient(180deg, rgba(11,13,16,0) 0%, rgba(11,13,16,0.78) 100%);
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    padding: 0 24px 4px;
   }
-  .play-dog {
+  .catch-dog {
+    width: 104px;
+    height: 104px;
+    position: relative;
+    z-index: 2;
+    filter: drop-shadow(0 0 10px rgba(255,255,255,0.35));
+    animation: dogHop 1.4s ease-in-out infinite;
+  }
+  .catch-dog.right { transform: scaleX(-1); animation-delay: 0.7s; }
+  @keyframes dogHop {
+    0%, 100% { translate: 0 0; }
+    50% { translate: 0 -6px; }
+  }
+  #catchBall {
     position: absolute;
-    bottom: 6px;
-    width: 118px;
-    height: 118px;
-    transition: left 2.4s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease;
-    filter: drop-shadow(0 0 12px rgba(255,255,255,0.5));
-    opacity: 0;
+    width: 30px;
+    height: 18px;
+    z-index: 3;
+    pointer-events: none;
+    filter: drop-shadow(0 2px 6px rgba(0,0,0,0.6));
   }
-  .play-dog.running {
-    transition: left 5.2s linear, opacity 0.3s ease;
-    animation: playBounce 0.36s ease-in-out infinite;
-  }
-  .play-dog.playing { animation: playBounce 0.52s ease-in-out infinite; }
-  #playMaltese { left: -145px; }
-  #playAussie { left: calc(100% + 40px); }
-  #playSpark {
+  .catch-label {
     position: absolute;
-    bottom: 78px;
+    top: 7px;
     left: 50%;
     transform: translateX(-50%);
     font-family: "Courier New", monospace;
-    font-size: 15px;
-    font-weight: 900;
-    color: #22c55e;
-    text-shadow: 0 0 8px rgba(34,197,94,0.85);
-    opacity: 0;
-    transition: opacity 0.35s ease;
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: rgba(255,255,255,0.45);
+    text-transform: uppercase;
+    pointer-events: none;
   }
 
   /* HEADER + IPHONE 16 PRO MAX TOP BEZEL SAFE AREA */
@@ -547,9 +554,9 @@ HTML_PAGE = r'''<!DOCTYPE html>
   }
   .nav-tab.active { color: #fff; border-bottom-color: var(--espn-red); }
 
-  .app-shell { margin: 0 auto; padding: 16px 16px 156px; }
+  .app-shell { margin: 0 auto; padding: 16px 16px 40px; }
   body.mode-mobile .app-shell { max-width: 720px; }
-  body.mode-desktop .app-shell { max-width: 1480px; padding: 20px 24px 156px; }
+  body.mode-desktop .app-shell { max-width: 1480px; padding: 20px 24px 40px; }
 
   .studio-grid { display: block; }
   body.mode-desktop .studio-grid {
@@ -648,6 +655,32 @@ HTML_PAGE = r'''<!DOCTYPE html>
   .bar-wrap { background: #0e1117; height: 8px; border-radius: 999px; overflow: hidden; width: 120px; }
   .bar-fill { background: var(--espn-red); height: 100%; }
 
+  /* MALTESE RUSH MINI-GAME */
+  .game-wrap {
+    max-width: 520px; margin: 0 auto; text-align: center;
+  }
+  .game-hud {
+    display: flex; justify-content: space-between; align-items: center;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+    padding: 10px 14px; margin-bottom: 12px; font-weight: 800; font-size: 14px;
+  }
+  #rushCanvas {
+    width: 100%; max-width: 460px; height: auto;
+    border-radius: 12px; border: 2px solid var(--border);
+    background: #14532d; display: block; margin: 0 auto;
+    touch-action: none;
+  }
+  .game-controls {
+    display: flex; gap: 12px; justify-content: center; margin-top: 12px; flex-wrap: wrap;
+  }
+  .game-touch-btn {
+    min-width: 120px; padding: 12px 18px; font-size: 15px; font-weight: 900;
+    border-radius: 10px; background: var(--panel-2); color: #fff;
+    border: 1px solid var(--border); cursor: pointer; user-select: none;
+  }
+  .game-touch-btn:active { background: var(--espn-red); border-color: var(--espn-red); }
+
+  /* MODAL + PROGRESS BAR */
   .modal-bg {
     position: fixed; inset: 0; background: rgba(0,0,0,0.75); z-index: 200;
     display: none; align-items: center; justify-content: center; padding: 16px;
@@ -700,7 +733,7 @@ HTML_PAGE = r'''<!DOCTYPE html>
   .tab-pane.active { display: block; }
   .empty-state { text-align: center; padding: 48px 20px; color: var(--muted); }
   .toast {
-    position: fixed; bottom: 138px; right: 20px; background: #111827; border: 1px solid var(--green);
+    position: fixed; bottom: 24px; right: 20px; background: #111827; border: 1px solid var(--green);
     color: #fff; padding: 10px 16px; border-radius: 9px; font-size: 13px; font-weight: 700;
     display: none; z-index: 300;
   }
@@ -725,12 +758,6 @@ HTML_PAGE = r'''<!DOCTYPE html>
     </div>
     <div class="splash-timer" id="splashTimer">Auto-launching Mobile View in 15s...</div>
   </div>
-</div>
-
-<div id="dogPlayStage">
-  <div id="playMaltese" class="play-dog"></div>
-  <div id="playSpark">01 ⚡ 10</div>
-  <div id="playAussie" class="play-dog"></div>
 </div>
 
 <div class="topbar">
@@ -759,10 +786,25 @@ HTML_PAGE = r'''<!DOCTYPE html>
     <button class="nav-tab" onclick="switchTab('compare', this)">Compare Lineups</button>
     <button class="nav-tab" onclick="switchTab('exposure', this)">Player Exposure</button>
     <button class="nav-tab" onclick="switchTab('weather', this)">NFL Weather</button>
+    <button class="nav-tab" onclick="switchTab('game', this)">🏈 Maltese Rush</button>
   </div>
 </div>
 
 <div class="app-shell">
+
+  <!-- PERMANENT TOP BANNER: MALTESE & BROWN AUSSIE PLAYING CATCH -->
+  <div class="catch-banner" id="catchBanner">
+    <div class="catch-label">MINI SONIC 921 // WARMUP CATCH</div>
+    <div class="catch-dog left" id="catchMaltese"></div>
+    <svg id="catchBall" viewBox="0 0 36 22" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <ellipse cx="18" cy="11" rx="16" ry="9" fill="#92400e" stroke="#fde68a" stroke-width="1.8"/>
+      <path d="M11 11 H25" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round"/>
+      <path d="M14 8 V14 M18 8 V14 M22 8 V14" stroke="#ffffff" stroke-width="1.4" stroke-linecap="round"/>
+    </svg>
+    <div class="catch-dog right" id="catchAussie"></div>
+  </div>
+
+  <!-- TAB 1: LINEUPS -->
   <div id="tab-lineups" class="tab-pane active">
     <div class="studio-grid">
       <div class="lineup-sidebar">
@@ -802,6 +844,7 @@ HTML_PAGE = r'''<!DOCTYPE html>
     </div>
   </div>
 
+  <!-- TAB 2: COMPARE -->
   <div id="tab-compare" class="tab-pane">
     <div class="compare-controls">
       <label style="font-size:13px;font-weight:800;">Compare:</label>
@@ -813,6 +856,7 @@ HTML_PAGE = r'''<!DOCTYPE html>
     <div class="compare-grid" id="compareGrid"></div>
   </div>
 
+  <!-- TAB 3: EXPOSURE -->
   <div id="tab-exposure" class="tab-pane">
     <div class="card">
       <table>
@@ -830,6 +874,7 @@ HTML_PAGE = r'''<!DOCTYPE html>
     </div>
   </div>
 
+  <!-- TAB 4: WEATHER -->
   <div id="tab-weather" class="tab-pane">
     <div class="stage-toolbar">
       <div style="font-size:13px;color:var(--muted);" id="weatherMeta">Source: mysportsweather.com/nfl</div>
@@ -839,8 +884,30 @@ HTML_PAGE = r'''<!DOCTYPE html>
       <div class="empty-state">Click Refresh Weather to load live NFL forecasts.</div>
     </div>
   </div>
+
+  <!-- TAB 5: MALTESE RUSH 2D FOOTBALL MINI-GAME -->
+  <div id="tab-game" class="tab-pane">
+    <div class="game-wrap">
+      <div class="game-hud">
+        <span>Yards: <b id="hudYards" style="color:var(--green)">0</b></span>
+        <span>TDs: <b id="hudTDs" style="color:var(--amber)">0</b></span>
+        <span>Best: <b id="hudBest" style="color:var(--blue)">0</b></span>
+        <button class="btn btn-red" onclick="startRushGame()">New Drive</button>
+      </div>
+      <canvas id="rushCanvas" width="420" height="540"></canvas>
+      <div style="font-size:12px;color:var(--muted);margin-top:8px;">
+        Use <b>A</b> (Left) and <b>D</b> (Right) on keyboard, or tap the buttons below!
+      </div>
+      <div class="game-controls">
+        <button class="game-touch-btn" id="btnLeft">◀ LEFT (A)</button>
+        <button class="game-touch-btn" id="btnRight">RIGHT (D) ▶</button>
+      </div>
+    </div>
+  </div>
+
 </div>
 
+<!-- ADMIN UPLOAD MODAL -->
 <div class="modal-bg" id="uploadModal">
   <div class="modal">
     <h3>Publish New FanDuel Slate</h3>
@@ -918,7 +985,6 @@ HTML_PAGE = r'''<!DOCTYPE html>
     </svg>
   `;
 
-  // WARM BROWN TRI-COLOR AUSTRALIAN SHEPHERD (CHESTNUT BROWN / WHITE / GOLDEN COPPER)
   const AUSSIE_SVG = `
     <svg viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
       <path d="M36 36 Q20 40 24 62 Q34 58 40 46 Z" fill="#8b5a2b" stroke="#f3e8d2" stroke-width="1.8"/>
@@ -953,9 +1019,41 @@ HTML_PAGE = r'''<!DOCTYPE html>
 
   document.getElementById("splashMalteseSlot").innerHTML = MALTESE_SVG;
   document.getElementById("splashAussieSlot").innerHTML = AUSSIE_SVG;
-  document.getElementById("playMaltese").innerHTML = MALTESE_SVG;
-  document.getElementById("playAussie").innerHTML = AUSSIE_SVG;
+  document.getElementById("catchMaltese").innerHTML = MALTESE_SVG;
+  document.getElementById("catchAussie").innerHTML = AUSSIE_SVG;
 
+  // PERMANENT TOP CATCH FOOTBALL ARC ANIMATION
+  function startCatchAnimation() {
+    const banner = document.getElementById("catchBanner");
+    const ball = document.getElementById("catchBall");
+    let start = null;
+    const duration = 1700;
+
+    function step(ts) {
+      if (!start) start = ts;
+      const elapsed = ts - start;
+      const cycle = Math.floor(elapsed / duration);
+      const t = (elapsed % duration) / duration; // 0 -> 1
+      const forward = cycle % 2 === 0;
+      const p = forward ? t : (1 - t);
+
+      const w = banner.clientWidth || 600;
+      const xStart = 112;
+      const xEnd = Math.max(w - 142, xStart + 40);
+      const x = xStart + (xEnd - xStart) * p;
+      const arcHeight = 62;
+      const y = 38 + 4 * arcHeight * p * (1 - p);
+      const spin = (elapsed * 0.45) % 360;
+
+      ball.style.left = x + "px";
+      ball.style.bottom = y + "px";
+      ball.style.transform = `rotate(${spin}deg)`;
+      requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  }
+
+  // YOUTUBE HIDDEN LOFI AUDIO
   let ytPlayer = null;
   let ytReady = false;
   let musicPlaying = false;
@@ -966,13 +1064,7 @@ HTML_PAGE = r'''<!DOCTYPE html>
       height: "1",
       width: "1",
       videoId: "1J4a9cT2lkw",
-      playerVars: {
-        autoplay: 0,
-        controls: 0,
-        loop: 1,
-        playlist: "1J4a9cT2lkw",
-        playsinline: 1,
-      },
+      playerVars: { autoplay: 0, controls: 0, loop: 1, playlist: "1J4a9cT2lkw", playsinline: 1 },
       events: {
         onReady: () => {
           ytReady = true;
@@ -1006,30 +1098,13 @@ HTML_PAGE = r'''<!DOCTYPE html>
   }
 
   function toggleMusic() {
-    if (!ytReady || !ytPlayer) {
-      pendingPlay = true;
-      showToast("Loading Lofi Beats...");
-      return;
-    }
-    if (musicPlaying) {
-      ytPlayer.pauseVideo();
-      musicPlaying = false;
-    } else {
-      ytPlayer.unMute();
-      ytPlayer.playVideo();
-      musicPlaying = true;
-    }
+    if (!ytReady || !ytPlayer) { pendingPlay = true; showToast("Loading Lofi Beats..."); return; }
+    if (musicPlaying) { ytPlayer.pauseVideo(); musicPlaying = false; }
+    else { ytPlayer.unMute(); ytPlayer.playVideo(); musicPlaying = true; }
     updateMusicBtn();
   }
 
-  let state = {
-    slate: null,
-    lineups: [],
-    selectedIdx: 0,
-    locked: new Set(),
-    faded: new Set(),
-  };
-
+  let state = { slate: null, lineups: [], selectedIdx: 0, locked: new Set(), faded: new Set() };
   let splashCountdown = null;
   let splashRain = null;
 
@@ -1098,105 +1173,9 @@ HTML_PAGE = r'''<!DOCTYPE html>
     document.getElementById("splashTimer").textContent = `Auto-launching Mobile View in ${secs}s...`;
     splashCountdown = setInterval(() => {
       secs--;
-      if (secs <= 0) {
-        enterApp("mobile", false);
-      } else {
-        document.getElementById("splashTimer").textContent = `Auto-launching Mobile View in ${secs}s...`;
-      }
+      if (secs <= 0) enterApp("mobile", false);
+      else document.getElementById("splashTimer").textContent = `Auto-launching Mobile View in ${secs}s...`;
     }, 1000);
-  }
-
-  function startDogPlaytime() {
-    const maltese = document.getElementById("playMaltese");
-    const aussie = document.getElementById("playAussie");
-    const spark = document.getElementById("playSpark");
-    let firstAppearance = true;
-
-    const runAcrossTogether = () => {
-      maltese.classList.remove("playing", "running");
-      aussie.classList.remove("playing", "running");
-      aussie.style.transform = "scaleX(1)";
-      maltese.style.transition = "none";
-      aussie.style.transition = "none";
-      maltese.style.left = "-145px";
-      aussie.style.left = "-275px";
-      maltese.style.opacity = "1";
-      aussie.style.opacity = "1";
-
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          maltese.style.transition = "";
-          aussie.style.transition = "";
-          maltese.classList.add("running");
-          aussie.classList.add("running");
-          maltese.style.left = "calc(100% + 160px)";
-          aussie.style.left = "calc(100% + 30px)";
-        });
-      });
-
-      setTimeout(() => {
-        maltese.classList.remove("running");
-        aussie.classList.remove("running");
-        maltese.style.opacity = "0";
-        aussie.style.opacity = "0";
-      }, 5400);
-    };
-
-    const runSideMiddlePlay = () => {
-      maltese.classList.remove("playing", "running");
-      aussie.classList.remove("playing", "running");
-      aussie.style.transform = "scaleX(-1)";
-      maltese.style.transition = "none";
-      aussie.style.transition = "none";
-      maltese.style.left = "-145px";
-      aussie.style.left = "calc(100% + 40px)";
-      maltese.style.opacity = "1";
-      aussie.style.opacity = "1";
-
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          maltese.style.transition = "";
-          aussie.style.transition = "";
-          maltese.style.left = "calc(50% - 130px)";
-          aussie.style.left = "calc(50% + 12px)";
-        });
-      });
-
-      setTimeout(() => {
-        maltese.classList.add("playing");
-        aussie.classList.add("playing");
-        spark.style.opacity = "1";
-      }, 2200);
-
-      setTimeout(() => {
-        maltese.classList.remove("playing");
-        aussie.classList.remove("playing");
-        spark.style.opacity = "0";
-        maltese.style.left = "-145px";
-        aussie.style.left = "calc(100% + 40px)";
-      }, 6400);
-
-      setTimeout(() => {
-        maltese.style.opacity = "0";
-        aussie.style.opacity = "0";
-      }, 8900);
-    };
-
-    const tick = () => {
-      if (!document.getElementById("matrixSplash").classList.contains("hidden") &&
-          document.getElementById("matrixSplash").style.display !== "none") {
-        return;
-      }
-      if (firstAppearance) {
-        firstAppearance = false;
-        runAcrossTogether();
-      } else {
-        runSideMiddlePlay();
-      }
-    };
-
-    setTimeout(tick, 3200);
-    setInterval(tick, 18000);
   }
 
   function switchTab(name, btn) {
@@ -1207,8 +1186,218 @@ HTML_PAGE = r'''<!DOCTYPE html>
     if (name === "compare") renderCompare();
     if (name === "exposure") renderExposure();
     if (name === "weather" && document.getElementById("weatherGrid").children.length <= 1) loadWeather();
+    if (name === "game" && !rush.running && !rush.over) startRushGame();
   }
 
+  // ============================================================
+  // 2D MALTESE RUSH MINI-GAME (A = LEFT, D = RIGHT)
+  // ============================================================
+  const rush = {
+    running: false,
+    over: false,
+    playerX: 210,
+    playerY: 455,
+    keys: { left: false, right: false },
+    tacklers: [],
+    yards: 0,
+    tds: 0,
+    best: parseInt(localStorage.getItem("ms921_rush_best") || "0", 10),
+    scrollY: 0,
+    spawnTimer: 0,
+    speed: 3.4,
+    rafId: null,
+  };
+
+  document.getElementById("hudBest").textContent = rush.best;
+
+  window.addEventListener("keydown", (e) => {
+    const k = e.key.toLowerCase();
+    if (k === "a" || e.key === "ArrowLeft") rush.keys.left = true;
+    if (k === "d" || e.key === "ArrowRight") rush.keys.right = true;
+  });
+  window.addEventListener("keyup", (e) => {
+    const k = e.key.toLowerCase();
+    if (k === "a" || e.key === "ArrowLeft") rush.keys.left = false;
+    if (k === "d" || e.key === "ArrowRight") rush.keys.right = false;
+  });
+
+  function bindTouchHold(id, dir) {
+    const el = document.getElementById(id);
+    const on = (e) => { e.preventDefault(); rush.keys[dir] = true; };
+    const off = (e) => { e.preventDefault(); rush.keys[dir] = false; };
+    el.addEventListener("mousedown", on);
+    el.addEventListener("mouseup", off);
+    el.addEventListener("mouseleave", off);
+    el.addEventListener("touchstart", on, { passive: false });
+    el.addEventListener("touchend", off, { passive: false });
+  }
+  bindTouchHold("btnLeft", "left");
+  bindTouchHold("btnRight", "right");
+
+  function startRushGame() {
+    if (rush.rafId) cancelAnimationFrame(rush.rafId);
+    rush.running = true;
+    rush.over = false;
+    rush.playerX = 210;
+    rush.tacklers = [];
+    rush.yards = 0;
+    rush.tds = 0;
+    rush.scrollY = 0;
+    rush.spawnTimer = 0;
+    rush.speed = 3.5;
+    document.getElementById("hudYards").textContent = "0";
+    document.getElementById("hudTDs").textContent = "0";
+    rushLoop();
+  }
+
+  function drawMalteseCanvas(ctx, x, y) {
+    ctx.save();
+    ctx.translate(x, y);
+    // Fluffy ears
+    ctx.fillStyle = "#f1f5f9";
+    ctx.beginPath(); ctx.ellipse(-15, -4, 7, 11, 0.25, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(15, -4, 7, 11, -0.25, 0, Math.PI * 2); ctx.fill();
+    // Body & Head
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath(); ctx.ellipse(0, 12, 15, 13, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(0, -6, 15, 0, Math.PI * 2); ctx.fill();
+    // Red collar
+    ctx.strokeStyle = "#cc0000"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(-10, 5); ctx.lineTo(10, 5); ctx.stroke();
+    // Eyes & nose
+    ctx.fillStyle = "#0b0d10";
+    ctx.beginPath(); ctx.arc(-5, -8, 2.2, 0, Math.PI * 2); ctx.arc(5, -8, 2.2, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(0, -3, 2.8, 2, 0, 0, Math.PI * 2); ctx.fill();
+    // Football tucked on right side
+    ctx.fillStyle = "#92400e";
+    ctx.strokeStyle = "#fde68a"; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.ellipse(15, 10, 8, 5, -0.3, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawAussieTackler(ctx, x, y) {
+    ctx.save();
+    ctx.translate(x, y);
+    // Brown ears
+    ctx.fillStyle = "#8b5a2b";
+    ctx.beginPath(); ctx.ellipse(-15, -6, 7, 10, 0.3, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(15, -6, 7, 10, -0.3, 0, Math.PI * 2); ctx.fill();
+    // Brown body + white chest
+    ctx.beginPath(); ctx.ellipse(0, 12, 16, 13, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath(); ctx.ellipse(0, 10, 9, 9, 0, 0, Math.PI * 2); ctx.fill();
+    // Brown head + white blaze
+    ctx.fillStyle = "#8b5a2b";
+    ctx.beginPath(); ctx.arc(0, -5, 15, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(-3, -18, 6, 14);
+    // Copper eyebrows
+    ctx.fillStyle = "#fbbf24";
+    ctx.fillRect(-9, -12, 5, 2.5);
+    ctx.fillRect(4, -12, 5, 2.5);
+    // Eyes & nose
+    ctx.fillStyle = "#0b0d10";
+    ctx.beginPath(); ctx.arc(-5, -6, 2.2, 0, Math.PI * 2); ctx.arc(5, -6, 2.2, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(0, -1, 2.8, 2, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  function rushLoop() {
+    const canvas = document.getElementById("rushCanvas");
+    const ctx = canvas.getContext("2d");
+    const W = canvas.width, H = canvas.height;
+
+    if (rush.running) {
+      if (rush.keys.left) rush.playerX = Math.max(36, rush.playerX - 5.2);
+      if (rush.keys.right) rush.playerX = Math.min(W - 36, rush.playerX + 5.2);
+
+      rush.scrollY = (rush.scrollY + rush.speed) % 60;
+      rush.yards += rush.speed * 0.06;
+      const wholeYards = Math.floor(rush.yards);
+      const newTDs = Math.floor(wholeYards / 100);
+      if (newTDs > rush.tds) {
+        rush.tds = newTDs;
+        rush.speed = Math.min(rush.speed + 0.45, 7.5);
+        showToast("TOUCHDOWN! Speed Boost!");
+      }
+      document.getElementById("hudYards").textContent = wholeYards;
+      document.getElementById("hudTDs").textContent = rush.tds;
+
+      rush.spawnTimer++;
+      const spawnInterval = Math.max(26, 54 - rush.tds * 4);
+      if (rush.spawnTimer >= spawnInterval) {
+        rush.spawnTimer = 0;
+        const laneX = 42 + Math.random() * (W - 84);
+        rush.tacklers.push({ x: laneX, y: -30, vy: rush.speed + 0.9 + Math.random() * 1.1 });
+      }
+
+      for (let i = rush.tacklers.length - 1; i >= 0; i--) {
+        const t = rush.tacklers[i];
+        t.y += t.vy;
+        const dx = t.x - rush.playerX;
+        const dy = t.y - rush.playerY;
+        if (Math.hypot(dx, dy) < 28) {
+          rush.running = false;
+          rush.over = true;
+          if (wholeYards > rush.best) {
+            rush.best = wholeYards;
+            localStorage.setItem("ms921_rush_best", String(rush.best));
+            document.getElementById("hudBest").textContent = rush.best;
+          }
+        }
+        if (t.y > H + 40) rush.tacklers.splice(i, 1);
+      }
+    }
+
+    // Draw 2D Football Field
+    ctx.fillStyle = "#166534";
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "#15803d";
+    for (let y = -60 + rush.scrollY; y < H; y += 120) {
+      ctx.fillRect(0, y, W, 60);
+    }
+    // Sidelines
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, 10, H);
+    ctx.fillRect(W - 10, 0, 10, H);
+    // Yard lines & hashes
+    ctx.strokeStyle = "rgba(255,255,255,0.65)";
+    ctx.lineWidth = 2;
+    for (let y = -60 + rush.scrollY; y < H; y += 60) {
+      ctx.beginPath(); ctx.moveTo(10, y); ctx.lineTo(W - 10, y); ctx.stroke();
+      for (let h = 15; h < 60; h += 15) {
+        ctx.beginPath(); ctx.moveTo(135, y + h); ctx.lineTo(145, y + h); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(W - 145, y + h); ctx.lineTo(W - 135, y + h); ctx.stroke();
+      }
+    }
+
+    // Draw Tacklers & Maltese
+    rush.tacklers.forEach(t => drawAussieTackler(ctx, t.x, t.y));
+    drawMalteseCanvas(ctx, rush.playerX, rush.playerY);
+
+    if (rush.over) {
+      ctx.fillStyle = "rgba(0,0,0,0.68)";
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "900 28px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("TACKLED!", W / 2, H / 2 - 20);
+      ctx.font = "700 16px sans-serif";
+      ctx.fillStyle = "#22c55e";
+      ctx.fillText(`Total Yards: ${Math.floor(rush.yards)}  •  TDs: ${rush.tds}`, W / 2, H / 2 + 14);
+      ctx.fillStyle = "#9aa4b2";
+      ctx.font = "600 13px sans-serif";
+      ctx.fillText("Click 'New Drive' to play again!", W / 2, H / 2 + 44);
+    }
+
+    if (rush.running || rush.over) {
+      if (rush.running) rush.rafId = requestAnimationFrame(rushLoop);
+    }
+  }
+
+  // ============================================================
+  // DFS DATA & UI LOGIC
+  // ============================================================
   async function loadSlate() {
     const res = await fetch("/api/slate");
     const data = await res.json();
@@ -1505,7 +1694,7 @@ HTML_PAGE = r'''<!DOCTYPE html>
   }
 
   initMatrixSplash();
-  startDogPlaytime();
+  startCatchAnimation();
   loadSlate();
 </script>
 </body>
