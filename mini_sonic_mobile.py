@@ -13,89 +13,215 @@ app = Flask(__name__)
 SLATE_FILE = "latest_slate.json"
 ADMIN_PIN = os.environ.get("ADMIN_PIN", "9210")
 
-# ============================================================
-# OPTIMIZER ENGINE (FanDuel NFL Classic: 9 players, $60,000)
-# ============================================================
-def _find_col(df, candidates):
-    cols = {c.lower().strip(): c for c in df.columns}
-    for cand in candidates:
-        for k, orig in cols.items():
-            if cand == k or cand in k:
-                return orig
-    return None
+INACTIVE_STATUSES = {"O", "OUT", "IR", "INACTIVE", "DOUBTFUL", "D", "SUSPENDED", "SUSP", "PUP", "NFI", "COVID", "RESERVE"}
 
-
-def _clean_str_series(s):
+# ============================================================
+# MINI SONIC 921 DATA PIPELINE
+# - Salaries & eligibility ONLY from FanDuel CSV (NEVER FanDuel FPPG!)
+# - Projections ONLY from FantasyPros (FPTS) & DraftSharks (DS Proj / Floor / Ceiling)
+# - Legality First: removes confirmed Out / IR / Inactive / Doubtful / Suspended
+# ============================================================
+def _clean_str(s):
     return s.fillna("").astype(str).str.strip().replace({"nan": "", "NaN": "", "NAN": "", "None": "", "NONE": ""})
 
 
-def clean_df(df):
-    name_col = _find_col(df, ["nickname", "name", "player"])
-    pos_col = _find_col(df, ["position", "pos"])
-    sal_col = _find_col(df, ["salary", "sal"])
-    proj_col = _find_col(df, ["fppg", "proj", "ev", "points", "pts"])
-    team_col = _find_col(df, ["team", "tm"])
-    opp_col = _find_col(df, ["opponent", "opp"])
-    inj_col = _find_col(df, ["injury", "status"])
+def _norm_name(name):
+    s = re.sub(r"[^a-z0-9 ]+", "", str(name).lower()).strip()
+    s = re.sub(r"\b(jr|sr|ii|iii|iv|v)\b", "", s).strip()
+    return re.sub(r"\s+", " ", s)
 
-    if not all([name_col, pos_col, sal_col]):
-        raise ValueError("CSV must contain Player/Nickname, Position, and Salary columns.")
 
-    out = pd.DataFrame()
-    out["name"] = _clean_str_series(df[name_col])
-    out["pos"] = _clean_str_series(df[pos_col]).str.upper().replace({"DST": "D", "DEF": "D"})
-    out["salary"] = pd.to_numeric(_clean_str_series(df[sal_col]).str.replace(r"[^0-9.]", "", regex=True), errors="coerce").fillna(0).astype(int)
-    if proj_col:
-        out["proj"] = pd.to_numeric(df[proj_col], errors="coerce").replace([np.inf, -np.inf], np.nan).fillna(0.0).astype(float)
-    else:
-        out["proj"] = ((out["salary"] / 1000.0) * 2.2).astype(float)
-    out["team"] = _clean_str_series(df[team_col]).str.upper() if team_col else ""
-    out["opp"] = _clean_str_series(df[opp_col]).str.upper() if opp_col else ""
-    out["injury"] = _clean_str_series(df[inj_col]).str.upper() if inj_col else ""
+def _norm_team(tm):
+    t = str(tm or "").strip().upper()
+    aliases = {"JAX": "JAC", "WSH": "WAS", "LVR": "LV", "ARZ": "ARI", "BLT": "BAL", "CLV": "CLE", "HST": "HOU"}
+    return aliases.get(t, t)
 
-    out = out[(out["name"] != "") & (out["salary"] > 0) & (out["proj"] > 0) & (out["pos"].isin(["QB", "RB", "WR", "TE", "D"]))].copy()
-    out = out.drop_duplicates(subset=["name", "pos", "team"]).reset_index(drop=True)
-    return out
+
+def _classify_csv(df, filename=""):
+    cols_lower = {c.lower().strip() for c in df.columns}
+    fname = (filename or "").lower()
+    if "salary" in cols_lower and ("nickname" in cols_lower or "roster position" in cols_lower or "fanduel" in fname):
+        return "fanduel"
+    if "ds proj" in cols_lower or "floor proj" in cols_lower or "ceilingproj" in cols_lower or "weekly-rankings" in fname:
+        return "draftsharks"
+    if "fpts" in cols_lower or "fantasypros" in fname:
+        return "fantasypros"
+    if "status" in cols_lower and "injury" in cols_lower and ("est. return" in cols_lower or "injury-report" in fname):
+        return "injury"
+    return "unknown"
 
 
 def load_and_merge_csvs(file_list):
-    salary_dfs = []
-    proj_only_dfs = []
+    fd_dfs = []
+    fp_rows = []
+    ds_rows = []
+    inj_inactive = set()
+    inj_questionable = set()
 
     for f in file_list:
-        raw = pd.read_csv(f)
-        has_sal = _find_col(raw, ["salary", "sal"]) is not None
-        has_pos = _find_col(raw, ["position", "pos"]) is not None
-        if has_sal and has_pos:
-            salary_dfs.append(clean_df(raw))
+        fname = getattr(f, "filename", "") or ""
+        try:
+            raw = pd.read_csv(f)
+        except Exception:
+            continue
+        if raw.empty:
+            continue
+
+        kind = _classify_csv(raw, fname)
+        cols = {c.lower().strip(): c for c in raw.columns}
+
+        if kind == "fanduel":
+            name_col = cols.get("nickname") or cols.get("player") or cols.get("name")
+            pos_col = cols.get("position") or cols.get("pos")
+            sal_col = cols.get("salary")
+            team_col = cols.get("team")
+            opp_col = cols.get("opponent")
+            inj_col = cols.get("injury indicator") or cols.get("injury")
+            game_col = cols.get("game")
+            if not all([name_col, pos_col, sal_col]):
+                continue
+            out = pd.DataFrame()
+            out["name"] = _clean_str(raw[name_col])
+            out["pos"] = _clean_str(raw[pos_col]).str.upper().replace({"DST": "D", "DEF": "D"})
+            out["salary"] = pd.to_numeric(_clean_str(raw[sal_col]).str.replace(r"[^0-9.]", "", regex=True), errors="coerce").fillna(0).astype(int)
+            out["team"] = _clean_str(raw[team_col]).map(_norm_team) if team_col else ""
+            out["opp"] = _clean_str(raw[opp_col]).map(_norm_team) if opp_col else ""
+            out["injury"] = _clean_str(raw[inj_col]).str.upper() if inj_col else ""
+            out["game"] = _clean_str(raw[game_col]) if game_col else ""
+            out = out[(out["name"] != "") & (out["salary"] > 0) & (out["pos"].isin(["QB", "RB", "WR", "TE", "D"]))].copy()
+            fd_dfs.append(out)
+
+        elif kind == "fantasypros":
+            p_col = cols.get("player") or cols.get("name")
+            fpts_col = cols.get("fpts")
+            t_col = cols.get("team")
+            if not (p_col and fpts_col):
+                continue
+            is_dst = "dst" in fname.lower() or "def" in fname.lower()
+            for _, r in raw.iterrows():
+                nm = str(r.get(p_col, "")).strip()
+                val = pd.to_numeric(r.get(fpts_col, np.nan), errors="coerce")
+                tm = _norm_team(r.get(t_col, "")) if t_col else ""
+                if nm and pd.notna(val) and float(val) > 0:
+                    fp_rows.append({"name_key": _norm_name(nm), "team": tm, "is_dst": is_dst, "fp_proj": float(val)})
+
+        elif kind == "draftsharks":
+            p_col = cols.get("player") or cols.get("name")
+            ds_col = cols.get("ds proj") or cols.get("3d proj") or cols.get("consensus proj")
+            fl_col = cols.get("floor proj")
+            cl_col = cols.get("ceilingproj") or cols.get("ceiling proj")
+            t_col = cols.get("team")
+            pos_col = cols.get("fantasy position") or cols.get("pos")
+            if not (p_col and ds_col):
+                continue
+            is_dst_file = "def" in fname.lower() or "dst" in fname.lower()
+            for _, r in raw.iterrows():
+                nm = str(r.get(p_col, "")).strip()
+                val = pd.to_numeric(r.get(ds_col, np.nan), errors="coerce")
+                fl = pd.to_numeric(r.get(fl_col, np.nan), errors="coerce") if fl_col else np.nan
+                cl = pd.to_numeric(r.get(cl_col, np.nan), errors="coerce") if cl_col else np.nan
+                tm = _norm_team(r.get(t_col, "")) if t_col else ""
+                pos_val = str(r.get(pos_col, "")).strip().upper() if pos_col else ""
+                is_dst = is_dst_file or pos_val in {"DEF", "DST", "D"}
+                if nm and pd.notna(val) and float(val) > 0:
+                    ds_rows.append({
+                        "name_key": _norm_name(nm),
+                        "team": tm,
+                        "is_dst": is_dst,
+                        "ds_proj": float(val),
+                        "ds_floor": float(fl) if pd.notna(fl) else np.nan,
+                        "ds_ceil": float(cl) if pd.notna(cl) else np.nan,
+                    })
+
+        elif kind == "injury":
+            p_col = cols.get("player") or cols.get("name")
+            st_col = cols.get("status")
+            if not (p_col and st_col):
+                continue
+            for _, r in raw.iterrows():
+                nm = _norm_name(r.get(p_col, ""))
+                st = str(r.get(st_col, "")).strip().upper()
+                if not nm:
+                    continue
+                if any(tok in st for tok in ["OUT", "IR", "INACTIVE", "DOUBTFUL", "SUSP", "RESERVE", "PUP"]):
+                    inj_inactive.add(nm)
+                elif "QUEST" in st or st == "Q":
+                    inj_questionable.add(nm)
+
+    if not fd_dfs:
+        raise ValueError("Please include a FanDuel players-list CSV (for salaries).")
+    if not fp_rows and not ds_rows:
+        raise ValueError("Please include at least one FantasyPros or DraftSharks projection CSV. FanDuel FPPG is never used.")
+
+    fd = pd.concat(fd_dfs, ignore_index=True).drop_duplicates(subset=["name", "pos", "team"]).reset_index(drop=True)
+    fd["name_key"] = fd["name"].map(_norm_name)
+
+    fp_by_name, fp_dst_by_team = {}, {}
+    for r in fp_rows:
+        fp_by_name[r["name_key"]] = r["fp_proj"]
+        if r["is_dst"] and r["team"]:
+            fp_dst_by_team[r["team"]] = r["fp_proj"]
+
+    ds_by_name, ds_dst_by_team = {}, {}
+    for r in ds_rows:
+        ds_by_name[r["name_key"]] = (r["ds_proj"], r["ds_floor"], r["ds_ceil"])
+        if r["is_dst"] and r["team"]:
+            ds_dst_by_team[r["team"]] = (r["ds_proj"], r["ds_floor"], r["ds_ceil"])
+
+    final_rows = []
+    for _, r in fd.iterrows():
+        nk, tm, pos, inj = r["name_key"], r["team"], r["pos"], r["injury"]
+        if inj in INACTIVE_STATUSES or nk in inj_inactive:
+            continue
+        if not inj and nk in inj_questionable:
+            inj = "Q"
+
+        fp_val = fp_by_name.get(nk)
+        if fp_val is None and pos == "D":
+            fp_val = fp_dst_by_team.get(tm)
+
+        ds_tuple = ds_by_name.get(nk)
+        if ds_tuple is None and pos == "D":
+            ds_tuple = ds_dst_by_team.get(tm)
+
+        if fp_val is None and ds_tuple is None:
+            continue
+
+        ds_val = ds_tuple[0] if ds_tuple else None
+        ds_fl = ds_tuple[1] if ds_tuple else np.nan
+        ds_cl = ds_tuple[2] if ds_tuple else np.nan
+
+        if fp_val is not None and ds_val is not None:
+            proj = round(0.5 * fp_val + 0.5 * ds_val, 2)
+            source = "FP+DS"
+        elif ds_val is not None:
+            proj = round(ds_val, 2)
+            source = "DS"
         else:
-            name_col = _find_col(raw, ["nickname", "name", "player"])
-            proj_col = _find_col(raw, ["proj", "ev", "fppg", "points", "pts"])
-            if name_col and proj_col:
-                p_df = pd.DataFrame({
-                    "name_key": _clean_str_series(raw[name_col]).str.lower(),
-                    "custom_proj": pd.to_numeric(raw[proj_col], errors="coerce").replace([np.inf, -np.inf], np.nan),
-                }).dropna()
-                proj_only_dfs.append(p_df)
+            proj = round(fp_val, 2)
+            source = "FP"
 
-    if not salary_dfs:
-        raise ValueError("At least one uploaded CSV must contain Player/Nickname, Position, and Salary columns.")
+        floor_v = round(float(ds_fl), 2) if pd.notna(ds_fl) and ds_fl > 0 else round(proj * 0.78, 2)
+        ceil_v = round(float(ds_cl), 2) if pd.notna(ds_cl) and ds_cl > 0 else round(proj * 1.24, 2)
 
-    merged = pd.concat(salary_dfs, ignore_index=True)
-    merged = merged.drop_duplicates(subset=["name", "pos", "team"]).reset_index(drop=True)
+        final_rows.append({
+            "name": str(r["name"]),
+            "pos": str(pos),
+            "team": str(tm),
+            "opp": str(r["opp"]),
+            "game": str(r["game"]),
+            "salary": int(r["salary"]),
+            "proj": float(proj),
+            "floor": float(floor_v),
+            "ceiling": float(ceil_v),
+            "injury": str(inj),
+            "source": source,
+        })
 
-    if proj_only_dfs:
-        proj_all = pd.concat(proj_only_dfs, ignore_index=True).drop_duplicates(subset=["name_key"], keep="last")
-        merged["name_key"] = merged["name"].str.lower().str.strip()
-        merged = merged.merge(proj_all, on="name_key", how="left")
-        merged["proj"] = merged["custom_proj"].fillna(merged["proj"]).replace([np.inf, -np.inf], np.nan).fillna(0.0).astype(float)
-        merged = merged.drop(columns=["name_key", "custom_proj"])
+    if len(final_rows) < 9:
+        raise ValueError("Fewer than 9 eligible players matched between FanDuel salaries and FantasyPros/DraftSharks projections.")
 
-    for col in ["name", "pos", "team", "opp", "injury"]:
-        merged[col] = _clean_str_series(merged[col])
-    merged["salary"] = merged["salary"].fillna(0).astype(int)
-    merged["proj"] = merged["proj"].replace([np.inf, -np.inf], np.nan).fillna(0.0).round(2).astype(float)
-    return merged
+    return pd.DataFrame(final_rows)
 
 
 def optimize_lineups(df, num_lineups=10, locked=None, faded=None):
@@ -111,6 +237,16 @@ def optimize_lineups(df, num_lineups=10, locked=None, faded=None):
     projs = pool["proj"].values.astype(float)
     pos = pool["pos"].values
     names = pool["name"].values
+    teams = pool["team"].values
+
+    unique_teams = sorted([t for t in set(teams) if t])
+    t_count = len(unique_teams)
+    total_vars = n + t_count
+
+    def pad(vec):
+        out = np.zeros(total_vars, dtype=float)
+        out[:n] = vec
+        return out
 
     is_qb = (pos == "QB").astype(float)
     is_rb = (pos == "RB").astype(float)
@@ -120,22 +256,43 @@ def optimize_lineups(df, num_lineups=10, locked=None, faded=None):
     is_flex = np.isin(pos, ["RB", "WR", "TE"]).astype(float)
     ones = np.ones(n, dtype=float)
 
-    base_A = [salaries, ones, is_qb, is_d, is_rb, is_wr, is_te, is_flex]
+    base_A = [pad(salaries), pad(ones), pad(is_qb), pad(is_d), pad(is_rb), pad(is_wr), pad(is_te), pad(is_flex)]
     base_lb = [0, 9, 1, 1, 2, 3, 1, 7]
     base_ub = [60000, 9, 1, 1, 3, 4, 2, 7]
 
+    for ti, tm in enumerate(unique_teams):
+        tm_mask = (teams == tm).astype(float)
+        base_A.append(pad(tm_mask))
+        base_lb.append(0.0)
+        base_ub.append(4.0)
+        link_row = pad(tm_mask)
+        link_row[n + ti] = -1.0
+        base_A.append(link_row)
+        base_lb.append(0.0)
+        base_ub.append(9.0)
+
+    if t_count >= 3:
+        min_teams_row = np.zeros(total_vars, dtype=float)
+        min_teams_row[n:] = 1.0
+        base_A.append(min_teams_row)
+        base_lb.append(3.0)
+        base_ub.append(float(t_count))
+
     for idx, nm in enumerate(names):
         if nm in locked:
-            row = np.zeros(n, dtype=float)
+            row = np.zeros(total_vars, dtype=float)
             row[idx] = 1.0
             base_A.append(row)
             base_lb.append(1.0)
             base_ub.append(1.0)
 
+    c = np.zeros(total_vars, dtype=float)
+    c[:n] = -projs
+    integrality = np.ones(total_vars)
+    bounds = Bounds(0, 1)
+
     lineups = []
     prev_vectors = []
-    integrality = np.ones(n)
-    bounds = Bounds(0, 1)
 
     for k in range(num_lineups):
         A_rows = list(base_A)
@@ -149,12 +306,14 @@ def optimize_lineups(df, num_lineups=10, locked=None, faded=None):
 
         A = np.vstack(A_rows)
         constraints = LinearConstraint(A, lb_rows, ub_rows)
-        res = milp(c=-projs, integrality=integrality, bounds=bounds, constraints=constraints)
+        res = milp(c=c, integrality=integrality, bounds=bounds, constraints=constraints)
         if not res.success or res.x is None:
             break
 
-        sel = np.round(res.x).astype(int)
-        prev_vectors.append(sel.astype(float))
+        sel = np.round(res.x[:n]).astype(int)
+        prev_vec = np.zeros(total_vars, dtype=float)
+        prev_vec[:n] = sel.astype(float)
+        prev_vectors.append(prev_vec)
         chosen = pool[sel == 1].copy()
 
         slot_order = {"QB": 0, "RB": 1, "WR": 2, "TE": 3, "D": 5}
@@ -186,21 +345,27 @@ def optimize_lineups(df, num_lineups=10, locked=None, faded=None):
                 "opp": str(r["opp"] or ""),
                 "salary": int(r["salary"]),
                 "proj": round(float(r["proj"]), 2),
+                "floor": round(float(r.get("floor", r["proj"] * 0.78)), 2),
+                "ceiling": round(float(r.get("ceiling", r["proj"] * 1.24)), 2),
                 "injury": str(r["injury"] or ""),
+                "source": str(r.get("source", "FP/DS")),
             })
 
         order_map = {"QB": 0, "RB": 1, "WR": 2, "TE": 3, "FLEX": 4, "D": 5}
         players_list.sort(key=lambda x: (order_map.get(x["slot"], 9), -x["proj"]))
 
         total_ev = round(sum(x["proj"] for x in players_list), 2)
+        total_floor = round(sum(x["floor"] for x in players_list), 1)
+        total_ceil = round(sum(x["ceiling"] for x in players_list), 1)
         total_sal = int(sum(x["salary"] for x in players_list))
         lineups.append({
             "rank": k + 1,
             "ev": total_ev,
-            "floor": round(total_ev * 0.78, 1),
-            "ceiling": round(total_ev * 1.24, 1),
+            "floor": total_floor,
+            "ceiling": total_ceil,
             "salary": total_sal,
             "remaining": 60000 - total_sal,
+            "teams_count": len({x["team"] for x in players_list if x["team"]}),
             "players": players_list,
         })
 
@@ -226,9 +391,6 @@ def safe_json(obj, status=200):
     return Response(json.dumps(obj, allow_nan=False), status=status, mimetype="application/json")
 
 
-# ============================================================
-# LIVE NFL WEATHER (MySportsWeather)
-# ============================================================
 def fetch_nfl_weather():
     url = "https://mysportsweather.com/nfl"
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"})
@@ -261,23 +423,11 @@ def fetch_nfl_weather():
                 i += 4
             else:
                 i += 1
-        return {
-            "source": url,
-            "updated": datetime.now().strftime("%b %d, %I:%M %p"),
-            "games": games,
-        }
+        return {"source": url, "updated": datetime.now().strftime("%b %d, %I:%M %p"), "games": games}
     except Exception as e:
-        return {
-            "source": url,
-            "updated": datetime.now().strftime("%b %d, %I:%M %p"),
-            "games": [],
-            "error": str(e),
-        }
+        return {"source": url, "updated": datetime.now().strftime("%b %d, %I:%M %p"), "games": [], "error": str(e)}
 
 
-# ============================================================
-# ROUTES
-# ============================================================
 @app.route("/manifest.json")
 def manifest():
     return safe_json({
@@ -314,7 +464,7 @@ def api_upload():
     try:
         cleaned = load_and_merge_csvs(files)
         lineups = optimize_lineups(cleaned, num_lineups=10)
-        default_title = files[0].filename if len(files) == 1 else f"{len(files)} Merged CSVs"
+        default_title = files[0].filename if len(files) == 1 else f"Mini Sonic 921 ({len(files)} CSVs)"
         payload = {
             "title": request.form.get("title", "").strip() or default_title,
             "published_at": datetime.now().strftime("%b %d, %Y %I:%M %p"),
@@ -358,7 +508,7 @@ def index():
 
 
 # ============================================================
-# FRONTEND (SILKY 60/120FPS DELTA-TIME MALTESE RUSH + SWIPE)
+# FRONTEND (ZERO-STROBE SMOOTH MALTESE RUSH + FASTER START)
 # ============================================================
 HTML_PAGE = r'''<!DOCTYPE html>
 <html lang="en">
@@ -626,6 +776,10 @@ HTML_PAGE = r'''<!DOCTYPE html>
     display: inline-block; margin-left: 6px; padding: 1px 5px; border-radius: 4px;
     background: rgba(245,158,11,0.2); color: var(--amber); font-size: 10px; font-weight: 800;
   }
+  .src-tag {
+    display: inline-block; margin-left: 6px; padding: 1px 5px; border-radius: 4px;
+    background: rgba(59,130,246,0.18); color: #93c5fd; font-size: 10px; font-weight: 700;
+  }
   .lf-btn {
     border: 1px solid var(--border); background: var(--panel-2); color: var(--muted);
     padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: 800; cursor: pointer;
@@ -653,7 +807,6 @@ HTML_PAGE = r'''<!DOCTYPE html>
   .bar-wrap { background: #0e1117; height: 8px; border-radius: 999px; overflow: hidden; width: 120px; }
   .bar-fill { background: var(--espn-red); height: 100%; }
 
-  /* MALTESE RUSH MINI-GAME */
   .game-wrap { max-width: 520px; margin: 0 auto; text-align: center; }
   .game-hud {
     display: flex; justify-content: space-between; align-items: center;
@@ -663,7 +816,7 @@ HTML_PAGE = r'''<!DOCTYPE html>
   #rushCanvas {
     width: 100%; max-width: 440px; height: auto;
     border-radius: 12px; border: 2px solid var(--border);
-    background: #14532d; display: block; margin: 0 auto;
+    background: #155d30; display: block; margin: 0 auto;
     touch-action: none;
     will-change: transform;
   }
@@ -899,7 +1052,7 @@ HTML_PAGE = r'''<!DOCTYPE html>
 
 <div class="modal-bg" id="uploadModal">
   <div class="modal">
-    <h3>Publish New FanDuel Slate</h3>
+    <h3>Publish Mini Sonic 921 Slate</h3>
     <div class="field">
       <label>Admin PIN</label>
       <input type="password" id="adminPin" placeholder="Default: 9210" />
@@ -909,7 +1062,7 @@ HTML_PAGE = r'''<!DOCTYPE html>
       <input type="text" id="slateTitle" placeholder="NFL Sunday Main Slate" />
     </div>
     <div class="field">
-      <label>FanDuel CSV File(s) — Select 1 or Multiple</label>
+      <label>Upload FanDuel Salary CSV + FantasyPros / DraftSharks CSVs (+ optional Injury CSV)</label>
       <input type="file" id="csvFile" accept=".csv" multiple onchange="updateSelectedFiles()" />
       <div class="file-list-note" id="selectedFilesNote"></div>
     </div>
@@ -1177,13 +1330,12 @@ HTML_PAGE = r'''<!DOCTYPE html>
   }
 
   // ============================================================
-  // 2D MALTESE RUSH (DELTA-TIME SMOOTH + SLOWER START + +SPEED EVERY 100 YDS + SWIPE)
+  // 2D MALTESE RUSH (ZERO-STROBE 120px WRAP + FASTER START)
   // ============================================================
   const rush = {
     running: false,
     over: false,
     playerX: 210,
-    targetX: null,
     playerY: 455,
     keys: { left: false, right: false },
     tacklers: [],
@@ -1193,8 +1345,8 @@ HTML_PAGE = r'''<!DOCTYPE html>
     best: parseInt(localStorage.getItem("ms921_rush_best") || "0", 10),
     scrollY: 0,
     spawnAcc: 0,
-    baseSpeed: 135,   // pixels/sec — smooth, readable start
-    speed: 135,
+    baseSpeed: 185,   // snappier starting speed (px/sec)
+    speed: 185,
     lastTs: 0,
     rafId: null,
   };
@@ -1203,8 +1355,8 @@ HTML_PAGE = r'''<!DOCTYPE html>
 
   window.addEventListener("keydown", (e) => {
     const k = e.key.toLowerCase();
-    if (k === "a" || e.key === "ArrowLeft") { rush.keys.left = true; rush.targetX = null; }
-    if (k === "d" || e.key === "ArrowRight") { rush.keys.right = true; rush.targetX = null; }
+    if (k === "a" || e.key === "ArrowLeft") rush.keys.left = true;
+    if (k === "d" || e.key === "ArrowRight") rush.keys.right = true;
   });
   window.addEventListener("keyup", (e) => {
     const k = e.key.toLowerCase();
@@ -1214,7 +1366,7 @@ HTML_PAGE = r'''<!DOCTYPE html>
 
   function bindTouchHold(id, dir) {
     const el = document.getElementById(id);
-    const on = (e) => { e.preventDefault(); rush.keys[dir] = true; rush.targetX = null; };
+    const on = (e) => { e.preventDefault(); rush.keys[dir] = true; };
     const off = (e) => { e.preventDefault(); rush.keys[dir] = false; };
     el.addEventListener("mousedown", on);
     el.addEventListener("mouseup", off);
@@ -1225,7 +1377,6 @@ HTML_PAGE = r'''<!DOCTYPE html>
   bindTouchHold("btnLeft", "left");
   bindTouchHold("btnRight", "right");
 
-  // DIRECT SWIPE / DRAG LEFT & RIGHT ON THE CANVAS FOR MOBILE
   (function bindCanvasSwipe() {
     const canvas = document.getElementById("rushCanvas");
     let lastTouchX = null;
@@ -1253,7 +1404,6 @@ HTML_PAGE = r'''<!DOCTYPE html>
     rush.running = true;
     rush.over = false;
     rush.playerX = 210;
-    rush.targetX = null;
     rush.tacklers = [];
     rush.yards = 0;
     rush.lastDisplayedYards = 0;
@@ -1269,7 +1419,7 @@ HTML_PAGE = r'''<!DOCTYPE html>
 
   function drawMalteseCanvas(ctx, x, y) {
     ctx.save();
-    ctx.translate(x, y);
+    ctx.translate(Math.round(x), Math.round(y));
     ctx.fillStyle = "#f1f5f9";
     ctx.beginPath(); ctx.ellipse(-15, -4, 7, 11, 0.25, 0, Math.PI * 2); ctx.fill();
     ctx.beginPath(); ctx.ellipse(15, -4, 7, 11, -0.25, 0, Math.PI * 2); ctx.fill();
@@ -1289,7 +1439,7 @@ HTML_PAGE = r'''<!DOCTYPE html>
 
   function drawAussieTackler(ctx, x, y) {
     ctx.save();
-    ctx.translate(x, y);
+    ctx.translate(Math.round(x), Math.round(y));
     ctx.fillStyle = "#8b5a2b";
     ctx.beginPath(); ctx.ellipse(-15, -6, 7, 10, 0.3, 0, Math.PI * 2); ctx.fill();
     ctx.beginPath(); ctx.ellipse(15, -6, 7, 10, -0.3, 0, Math.PI * 2); ctx.fill();
@@ -1317,11 +1467,12 @@ HTML_PAGE = r'''<!DOCTYPE html>
     rush.lastTs = ts;
 
     if (rush.running) {
-      const moveSpeed = 260;
+      const moveSpeed = 290;
       if (rush.keys.left) rush.playerX = Math.max(36, rush.playerX - moveSpeed * dt);
       if (rush.keys.right) rush.playerX = Math.min(W - 36, rush.playerX + moveSpeed * dt);
 
-      rush.scrollY = (rush.scrollY + rush.speed * dt) % 60;
+      // Wrap at 120px to match the 120px turf-stripe period (eliminates strobe!)
+      rush.scrollY = (rush.scrollY + rush.speed * dt) % 120;
       rush.yards += (rush.speed * dt) * 0.085;
 
       const wholeYards = Math.floor(rush.yards);
@@ -1331,18 +1482,18 @@ HTML_PAGE = r'''<!DOCTYPE html>
         const newTDs = Math.floor(wholeYards / 100);
         if (newTDs > rush.tds) {
           rush.tds = newTDs;
-          rush.speed = Math.min(rush.baseSpeed + rush.tds * 32, 360);
+          rush.speed = Math.min(rush.baseSpeed + rush.tds * 34, 410);
           document.getElementById("hudTDs").textContent = rush.tds;
           showToast(`TOUCHDOWN #${rush.tds}! Speed Increased!`);
         }
       }
 
       rush.spawnAcc += dt;
-      const spawnInterval = Math.max(0.55, 1.15 - rush.tds * 0.09);
+      const spawnInterval = Math.max(0.45, 0.92 - rush.tds * 0.08);
       if (rush.spawnAcc >= spawnInterval) {
         rush.spawnAcc = 0;
         const laneX = 44 + Math.random() * (W - 88);
-        rush.tacklers.push({ x: laneX, y: -30, vy: rush.speed + 24 + Math.random() * 28 });
+        rush.tacklers.push({ x: laneX, y: -30, vy: rush.speed + 28 + Math.random() * 28 });
       }
 
       for (let i = rush.tacklers.length - 1; i >= 0; i--) {
@@ -1350,7 +1501,7 @@ HTML_PAGE = r'''<!DOCTYPE html>
         t.y += t.vy * dt;
         const dx = t.x - rush.playerX;
         const dy = t.y - rush.playerY;
-        if (dx * dx + dy * dy < 729) { // 27px radius
+        if (dx * dx + dy * dy < 729) {
           rush.running = false;
           rush.over = true;
           if (wholeYards > rush.best) {
@@ -1363,21 +1514,22 @@ HTML_PAGE = r'''<!DOCTYPE html>
       }
     }
 
-    // Draw 2D Football Field
-    ctx.fillStyle = "#166534";
+    // Smooth, zero-strobe 2D turf rendering
+    const offset = Math.round(rush.scrollY);
+    ctx.fillStyle = "#155d30";
     ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = "#15803d";
-    for (let y = -60 + rush.scrollY; y < H; y += 120) {
+    ctx.fillStyle = "#186a37";
+    for (let y = -120 + offset; y < H; y += 120) {
       ctx.fillRect(0, y, W, 60);
     }
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, 10, H);
     ctx.fillRect(W - 10, 0, 10, H);
 
-    ctx.strokeStyle = "rgba(255,255,255,0.6)";
+    ctx.strokeStyle = "rgba(255,255,255,0.45)";
     ctx.lineWidth = 2;
     ctx.beginPath();
-    for (let y = -60 + rush.scrollY; y < H; y += 60) {
+    for (let y = -120 + offset; y < H; y += 60) {
       ctx.moveTo(10, y); ctx.lineTo(W - 10, y);
       for (let h = 15; h < 60; h += 15) {
         ctx.moveTo(135, y + h); ctx.lineTo(145, y + h);
@@ -1416,7 +1568,7 @@ HTML_PAGE = r'''<!DOCTYPE html>
     const data = await res.json();
     if (!data.ok) {
       document.getElementById("slateMeta").textContent = "No slate published yet — use Admin Publish CSV";
-      document.getElementById("rosterBody").innerHTML = `<tr><td colspan="6" class="empty-state">No slate published yet. Click <b>Admin Publish CSV</b> to upload your FanDuel CSV(s).</td></tr>`;
+      document.getElementById("rosterBody").innerHTML = `<tr><td colspan="6" class="empty-state">No slate published yet. Click <b>Admin Publish CSV</b> to upload your FanDuel + FantasyPros/DraftSharks CSVs.</td></tr>`;
       return;
     }
     state.slate = data.slate;
@@ -1473,10 +1625,11 @@ HTML_PAGE = r'''<!DOCTYPE html>
       const isL = state.locked.has(p.name);
       const isF = state.faded.has(p.name);
       const inj = p.injury ? `<span class="inj-tag">${p.injury}</span>` : "";
+      const src = p.source ? `<span class="src-tag">${p.source}</span>` : "";
       return `
         <tr>
           <td><span class="pos-badge pos-${p.slot}">${p.slot}</span></td>
-          <td style="font-weight:700">${p.name}${inj}</td>
+          <td style="font-weight:700">${p.name}${inj}${src}</td>
           <td style="color:var(--muted)">${p.team}${p.opp ? " vs " + p.opp : ""}</td>
           <td>$${p.salary.toLocaleString()}</td>
           <td style="color:var(--green);font-weight:800">${p.proj.toFixed(2)}</td>
@@ -1660,7 +1813,7 @@ HTML_PAGE = r'''<!DOCTYPE html>
     const fileInput = document.getElementById("csvFile");
     const pin = document.getElementById("adminPin").value.trim();
     if (!pin) { setUploadError("Please enter the Admin PIN (default: 9210)."); return; }
-    if (!fileInput.files.length) { setUploadError("Please select at least one CSV file first."); return; }
+    if (!fileInput.files.length) { setUploadError("Please select your FanDuel + FantasyPros/DraftSharks CSVs first."); return; }
 
     const btn = document.getElementById("btnPublishLive");
     const cancelBtn = document.getElementById("btnCancelUpload");
@@ -1669,8 +1822,8 @@ HTML_PAGE = r'''<!DOCTYPE html>
     btn.textContent = "Publishing...";
 
     setUploadProgress(18, "Uploading CSV file(s)...");
-    const t1 = setTimeout(() => setUploadProgress(48, "Parsing & merging player pool..."), 450);
-    const t2 = setTimeout(() => setUploadProgress(78, "Optimizing Top 10 FanDuel lineups..."), 1200);
+    const t1 = setTimeout(() => setUploadProgress(48, "Merging FanDuel salaries + FP/DS projections..."), 450);
+    const t2 = setTimeout(() => setUploadProgress(78, "Optimizing Top 10 Mini Sonic 921 lineups..."), 1200);
     const t3 = setTimeout(() => setUploadProgress(92, "Finalizing & saving live slate..."), 2600);
 
     try {
@@ -1696,13 +1849,13 @@ HTML_PAGE = r'''<!DOCTYPE html>
       setTimeout(() => {
         resetUploadUI();
         closeUploadModal();
-        showToast("Slate published live!");
+        showToast("Mini Sonic 921 slate published live!");
         loadSlate();
       }, 650);
     } catch (err) {
       clearTimeout(t1); clearTimeout(t2); clearTimeout(t3);
       resetUploadUI();
-      setUploadError(err.message || "Upload failed. Check your PIN and CSV format.");
+      setUploadError(err.message || "Upload failed. Check your PIN and CSV files.");
     }
   }
 
