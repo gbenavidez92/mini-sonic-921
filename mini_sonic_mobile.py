@@ -520,7 +520,7 @@ def index():
 
 
 # ============================================================
-# FRONTEND (CHARACTER SELECT: PENNY, AMBROSIA, CLOVER)
+# FRONTEND (IPHONE FULL-SCREEN PENNY RUSH + EXIT TO APP)
 # ============================================================
 HTML_PAGE = r'''<!DOCTYPE html>
 <html lang="en">
@@ -829,7 +829,7 @@ HTML_PAGE = r'''<!DOCTYPE html>
   .bar-wrap { background: #0e1117; height: 8px; border-radius: 999px; overflow: hidden; width: 160px; }
   .bar-fill { background: var(--espn-red); height: 100%; }
 
-  /* PENNY RUSH + CHARACTER SELECT OVERLAY */
+  /* PENNY RUSH + FULL-SCREEN MOBILE MODE */
   .game-layout { display: block; max-width: 500px; margin: 0 auto; text-align: center; }
   body.mode-desktop .game-layout {
     max-width: none;
@@ -851,7 +851,49 @@ HTML_PAGE = r'''<!DOCTYPE html>
     width: auto;
     max-width: none;
   }
-  .char-select-overlay {
+
+  /* IPHONE FULL-SCREEN OVERLAY WHEN PLAYING */
+  body.mode-mobile.rush-fullscreen {
+    overflow: hidden;
+  }
+  body.mode-mobile.rush-fullscreen .game-stage-box {
+    position: fixed;
+    inset: 0;
+    z-index: 9000;
+    background: #0b0d10;
+    height: 100dvh;
+    width: 100vw;
+    padding: max(env(safe-area-inset-top, 12px), 44px) 10px max(env(safe-area-inset-bottom, 12px), 16px);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  body.mode-mobile.rush-fullscreen .game-hud-mobile {
+    margin-bottom: 8px;
+    flex-shrink: 0;
+  }
+  body.mode-mobile.rush-fullscreen .canvas-frame {
+    flex: 1;
+    width: 100%;
+    max-width: none;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  body.mode-mobile.rush-fullscreen #rushCanvas {
+    height: 100%;
+    width: auto;
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+  }
+  body.mode-mobile.rush-fullscreen .game-hint,
+  body.mode-mobile.rush-fullscreen .game-controls {
+    display: none;
+  }
+
+  .char-select-overlay, .gameover-overlay {
     position: absolute;
     inset: 0;
     z-index: 20;
@@ -864,7 +906,7 @@ HTML_PAGE = r'''<!DOCTYPE html>
     padding: 18px;
     gap: 14px;
   }
-  .char-select-overlay.hidden { display: none; }
+  .char-select-overlay.hidden, .gameover-overlay.hidden { display: none; }
   .char-cards {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
@@ -895,7 +937,7 @@ HTML_PAGE = r'''<!DOCTYPE html>
   .game-hud-mobile {
     display: flex; justify-content: space-between; align-items: center;
     background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
-    padding: 10px 12px; margin-bottom: 12px; font-weight: 800; font-size: 12px; width: 100%;
+    padding: 8px 10px; margin-bottom: 12px; font-weight: 800; font-size: 12px; width: 100%;
     gap: 6px; flex-wrap: wrap;
   }
   body.mode-desktop .game-hud-mobile { display: none; }
@@ -994,7 +1036,7 @@ HTML_PAGE = r'''<!DOCTYPE html>
   .toast {
     position: fixed; bottom: 24px; right: 20px; background: #111827; border: 1px solid var(--green);
     color: #fff; padding: 10px 16px; border-radius: 9px; font-size: 13px; font-weight: 700;
-    display: none; z-index: 300;
+    display: none; z-index: 9500;
   }
 </style>
 </head>
@@ -1139,17 +1181,16 @@ HTML_PAGE = r'''<!DOCTYPE html>
     </div>
   </div>
 
-  <!-- PENNY RUSH MINI-GAME WITH CHARACTER SELECT -->
+  <!-- PENNY RUSH MINI-GAME -->
   <div id="tab-game" class="tab-pane">
     <div class="game-layout">
       <div class="game-stage-box">
         <div class="game-hud-mobile">
-          <span>Yards: <b id="hudYards" style="color:var(--green)">0</b></span>
-          <span>TDs: <b id="hudTDs" style="color:var(--amber)">0</b></span>
+          <span>Yds: <b id="hudYards" style="color:var(--green)">0</b></span>
+          <span>TD: <b id="hudTDs" style="color:var(--amber)">0</b></span>
           <span>Stiff Paws: <b id="hudBonks" style="color:#f472b6">0</b></span>
           <span>Best: <b id="hudBest" style="color:var(--blue)">0</b></span>
-          <button class="btn" onclick="openCharSelect()">Dogs</button>
-          <button class="btn btn-red" onclick="startRushGame()">New</button>
+          <button class="btn btn-red" onclick="exitRushFullscreen()">✕ Exit</button>
         </div>
 
         <div class="canvas-frame">
@@ -1175,10 +1216,21 @@ HTML_PAGE = r'''<!DOCTYPE html>
               </div>
             </div>
           </div>
+
+          <div class="gameover-overlay hidden" id="gameOverOverlay">
+            <div style="font-size:28px;font-weight:900;color:#fff;">TACKLED!</div>
+            <div id="gameOverStats" style="font-size:15px;font-weight:800;color:var(--green);"></div>
+            <div style="display:flex;flex-direction:column;gap:10px;width:100%;max-width:240px;margin-top:6px;">
+              <button class="btn btn-red" style="padding:12px;font-size:14px;" onclick="startRushGame()">Play Again</button>
+              <button class="btn" style="padding:11px;font-size:13px;" onclick="openCharSelect()">Change Character</button>
+              <button class="btn" style="padding:11px;font-size:13px;" onclick="exitRushFullscreen()">Exit to App</button>
+            </div>
+          </div>
+
           <canvas id="rushCanvas" width="420" height="540"></canvas>
         </div>
 
-        <div style="font-size:12px;color:var(--muted);margin-top:8px;">
+        <div class="game-hint" style="font-size:12px;color:var(--muted);margin-top:8px;">
           <b>Penny Rush:</b> Swipe to move &amp; <b>Tap</b> to throw a BONK football (Desktop: <b>A/D</b> + <b>Left Click</b>)!
         </div>
         <div class="game-controls">
@@ -1435,7 +1487,7 @@ HTML_PAGE = r'''<!DOCTYPE html>
   }
 
   function setMode(mode) {
-    document.body.classList.remove("mode-desktop", "mode-mobile");
+    document.body.classList.remove("mode-desktop", "mode-mobile", "rush-fullscreen");
     document.body.classList.add(mode === "desktop" ? "mode-desktop" : "mode-mobile");
     document.getElementById("btnDesktop").classList.toggle("active", mode === "desktop");
     document.getElementById("btnMobile").classList.toggle("active", mode === "mobile");
@@ -1498,6 +1550,7 @@ HTML_PAGE = r'''<!DOCTYPE html>
   }
 
   function switchTab(name, btn) {
+    document.body.classList.remove("rush-fullscreen");
     document.querySelectorAll(".tab-pane").forEach(el => el.classList.remove("active"));
     document.querySelectorAll(".nav-tab").forEach(el => el.classList.remove("active"));
     document.getElementById("tab-" + name).classList.add("active");
@@ -1509,7 +1562,7 @@ HTML_PAGE = r'''<!DOCTYPE html>
   }
 
   // ============================================================
-  // PENNY RUSH (PENNY / AMBROSIA / CLOVER CHARACTER SELECT)
+  // PENNY RUSH (CHARACTER SELECT + IPHONE FULL-SCREEN + EXIT)
   // ============================================================
   const DOG_NAMES = { penny: "Penny", ambrosia: "Ambrosia", clover: "Clover" };
 
@@ -1540,13 +1593,22 @@ HTML_PAGE = r'''<!DOCTYPE html>
     rafId: null,
   };
 
+  function exitRushFullscreen() {
+    if (rush.rafId) cancelAnimationFrame(rush.rafId);
+    rush.running = false;
+    rush.over = false;
+    document.body.classList.remove("rush-fullscreen");
+    document.getElementById("gameOverOverlay").classList.add("hidden");
+    const firstTab = document.querySelector(".nav-tab");
+    if (firstTab) switchTab("lineups", firstTab);
+  }
+
   function drawDogSprite(ctx, dogId, x, y, rot, withFootball) {
     ctx.save();
     ctx.translate(x, y);
     if (rot) ctx.rotate(rot);
 
     if (dogId === "penny") {
-      // Penny: White Maltese
       ctx.fillStyle = "#f1f5f9";
       ctx.beginPath(); ctx.ellipse(-15, -4, 7, 11, 0.25, 0, Math.PI * 2); ctx.fill();
       ctx.beginPath(); ctx.ellipse(15, -4, 7, 11, -0.25, 0, Math.PI * 2); ctx.fill();
@@ -1559,7 +1621,6 @@ HTML_PAGE = r'''<!DOCTYPE html>
       ctx.beginPath(); ctx.arc(-5, -8, 2.2, 0, Math.PI * 2); ctx.arc(5, -8, 2.2, 0, Math.PI * 2); ctx.fill();
       ctx.beginPath(); ctx.ellipse(0, -3, 2.8, 2, 0, 0, Math.PI * 2); ctx.fill();
     } else if (dogId === "ambrosia") {
-      // Ambrosia: Brown & White Shepherd
       ctx.fillStyle = "#8b5a2b";
       ctx.beginPath(); ctx.ellipse(-15, -6, 7, 10, 0.3, 0, Math.PI * 2); ctx.fill();
       ctx.beginPath(); ctx.ellipse(15, -6, 7, 10, -0.3, 0, Math.PI * 2); ctx.fill();
@@ -1577,7 +1638,6 @@ HTML_PAGE = r'''<!DOCTYPE html>
       ctx.beginPath(); ctx.arc(-5, -6, 2.2, 0, Math.PI * 2); ctx.arc(5, -6, 2.2, 0, Math.PI * 2); ctx.fill();
       ctx.beginPath(); ctx.ellipse(0, -1, 2.8, 2, 0, 0, Math.PI * 2); ctx.fill();
     } else {
-      // Clover: Black & Tan Shepherd (NO orange circle, crisp WHITE eyes below eyebrows!)
       ctx.fillStyle = "#18181b";
       ctx.beginPath(); ctx.ellipse(-15, -6, 7, 10, 0.3, 0, Math.PI * 2); ctx.fill();
       ctx.beginPath(); ctx.ellipse(15, -6, 7, 10, -0.3, 0, Math.PI * 2); ctx.fill();
@@ -1588,16 +1648,13 @@ HTML_PAGE = r'''<!DOCTYPE html>
       ctx.beginPath(); ctx.arc(0, -5, 15, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = "#d99b52";
       ctx.fillRect(-3, -18, 6, 14);
-      // Tan eyebrows
       ctx.fillStyle = "#f59e0b";
       ctx.fillRect(-9, -12, 5, 2.5);
       ctx.fillRect(4, -12, 5, 2.5);
-      // Visible WHITE eyes with tiny dark pupils below eyebrows
       ctx.fillStyle = "#ffffff";
       ctx.beginPath(); ctx.arc(-5.5, -6, 3.0, 0, Math.PI * 2); ctx.arc(5.5, -6, 3.0, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = "#0b0d10";
       ctx.beginPath(); ctx.arc(-5.5, -6, 1.3, 0, Math.PI * 2); ctx.arc(5.5, -6, 1.3, 0, Math.PI * 2); ctx.fill();
-      // Nose
       ctx.beginPath(); ctx.ellipse(0, -1, 2.8, 2, 0, 0, Math.PI * 2); ctx.fill();
     }
 
@@ -1622,6 +1679,7 @@ HTML_PAGE = r'''<!DOCTYPE html>
   function openCharSelect() {
     if (rush.rafId) cancelAnimationFrame(rush.rafId);
     rush.running = false;
+    document.getElementById("gameOverOverlay").classList.add("hidden");
     renderCharPreviews();
     document.getElementById("charSelectOverlay").classList.remove("hidden");
   }
@@ -1719,6 +1777,10 @@ HTML_PAGE = r'''<!DOCTYPE html>
 
   function startRushGame() {
     document.getElementById("charSelectOverlay").classList.add("hidden");
+    document.getElementById("gameOverOverlay").classList.add("hidden");
+    if (document.body.classList.contains("mode-mobile")) {
+      document.body.classList.add("rush-fullscreen");
+    }
     if (rush.rafId) cancelAnimationFrame(rush.rafId);
     rush.running = true;
     rush.over = false;
@@ -1738,6 +1800,20 @@ HTML_PAGE = r'''<!DOCTYPE html>
     rush.lastTs = performance.now();
     syncRushHud();
     rush.rafId = requestAnimationFrame(rushLoop);
+  }
+
+  function triggerGameOver() {
+    rush.running = false;
+    rush.over = true;
+    const wholeYards = Math.floor(rush.yards);
+    if (wholeYards > rush.best) {
+      rush.best = wholeYards;
+      localStorage.setItem("ms921_rush_best", String(rush.best));
+    }
+    syncRushHud();
+    document.getElementById("gameOverStats").textContent =
+      `Yards: ${wholeYards}  •  TDs: ${rush.tds}  •  Stiff Paws: ${rush.bonkCount}`;
+    document.getElementById("gameOverOverlay").classList.remove("hidden");
   }
 
   function drawBone(ctx, x, y, rot) {
@@ -1837,7 +1913,6 @@ HTML_PAGE = r'''<!DOCTYPE html>
         syncRushHud();
       }
 
-      // Primary rival tackler
       rush.spawnAcc += dt;
       const spawnInterval = Math.max(0.42, 0.86 - rush.tds * 0.07);
       if (rush.spawnAcc >= spawnInterval) {
@@ -1850,7 +1925,6 @@ HTML_PAGE = r'''<!DOCTYPE html>
         });
       }
 
-      // Every 7 seconds: second rival dog rushes down and throws a bone ahead!
       rush.boneDogAcc += dt;
       if (rush.boneDogAcc >= 7.0) {
         rush.boneDogAcc = 0;
@@ -1917,15 +1991,7 @@ HTML_PAGE = r'''<!DOCTYPE html>
             rush.bones.push({ x: t.x, y: t.y + 24, vx: 0, vy: rush.speed + 170, rot: 0, bonked: false });
           }
           const dx = t.x - rush.playerX, dy = t.y - rush.playerY;
-          if (dx * dx + dy * dy < 729) {
-            rush.running = false;
-            rush.over = true;
-            if (wholeYards > rush.best) {
-              rush.best = wholeYards;
-              localStorage.setItem("ms921_rush_best", String(rush.best));
-              syncRushHud();
-            }
-          }
+          if (dx * dx + dy * dy < 729) triggerGameOver();
         }
         if (t.y > H + 50 || t.x < -60 || t.x > W + 60) rush.tacklers.splice(i, 1);
       }
@@ -1937,15 +2003,7 @@ HTML_PAGE = r'''<!DOCTYPE html>
         b.rot += (b.bonked ? 16 : 9.5) * dt;
         if (!b.bonked) {
           const dx = b.x - rush.playerX, dy = b.y - rush.playerY;
-          if (dx * dx + dy * dy < 529) {
-            rush.running = false;
-            rush.over = true;
-            if (wholeYards > rush.best) {
-              rush.best = wholeYards;
-              localStorage.setItem("ms921_rush_best", String(rush.best));
-              syncRushHud();
-            }
-          }
+          if (dx * dx + dy * dy < 529) triggerGameOver();
         }
         if (b.y > H + 40 || b.x < -50 || b.x > W + 50) rush.bones.splice(i, 1);
       }
@@ -1956,7 +2014,6 @@ HTML_PAGE = r'''<!DOCTYPE html>
       }
     }
 
-    // Draw smooth, non-strobing 2D Football Field
     ctx.fillStyle = "#166534";
     ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = "#15803d";
@@ -1987,21 +2044,6 @@ HTML_PAGE = r'''<!DOCTYPE html>
     }
     drawDogSprite(ctx, rush.runner, rush.playerX, rush.playerY, 0, true);
     for (let i = 0; i < rush.bonks.length; i++) drawBonkBurst(ctx, rush.bonks[i]);
-
-    if (rush.over) {
-      ctx.fillStyle = "rgba(0,0,0,0.68)";
-      ctx.fillRect(0, 0, W, H);
-      ctx.fillStyle = "#ffffff";
-      ctx.font = "900 28px sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText("TACKLED!", W / 2, H / 2 - 22);
-      ctx.font = "700 16px sans-serif";
-      ctx.fillStyle = "#22c55e";
-      ctx.fillText(`Yards: ${Math.floor(rush.yards)}  •  TDs: ${rush.tds}  •  Stiff Paws: ${rush.bonkCount}`, W / 2, H / 2 + 12);
-      ctx.fillStyle = "#9aa4b2";
-      ctx.font = "600 13px sans-serif";
-      ctx.fillText("Tap 'New Drive' or 'Change Character' to play again!", W / 2, H / 2 + 44);
-    }
 
     if (rush.running) {
       rush.rafId = requestAnimationFrame(rushLoop);
