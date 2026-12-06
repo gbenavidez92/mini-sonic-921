@@ -156,13 +156,15 @@ def load_and_merge_csvs(file_list):
     fd = pd.concat(fd_dfs, ignore_index=True).drop_duplicates(subset=["name", "pos", "team"]).reset_index(drop=True)
     fd["name_key"] = fd["name"].map(_norm_name)
 
-    fp_by_name, fp_dst_by_team = {}, {}
+    fp_by_name = {}
+    fp_dst_by_team = {}
     for r in fp_rows:
         fp_by_name[r["name_key"]] = r["fp_proj"]
         if r["is_dst"] and r["team"]:
             fp_dst_by_team[r["team"]] = r["fp_proj"]
 
-    ds_by_name, ds_dst_by_team = {}, {}
+    ds_by_name = {}
+    ds_dst_by_team = {}
     for r in ds_rows:
         ds_by_name[r["name_key"]] = (r["ds_proj"], r["ds_floor"], r["ds_ceil"])
         if r["is_dst"] and r["team"]:
@@ -170,7 +172,11 @@ def load_and_merge_csvs(file_list):
 
     final_rows = []
     for _, r in fd.iterrows():
-        nk, tm, pos, inj = r["name_key"], r["team"], r["pos"], r["injury"]
+        nk = r["name_key"]
+        tm = r["team"]
+        pos = r["pos"]
+        inj = r["injury"]
+
         if inj in INACTIVE_STATUSES or nk in inj_inactive:
             continue
         if not inj and nk in inj_questionable:
@@ -391,6 +397,9 @@ def safe_json(obj, status=200):
     return Response(json.dumps(obj, allow_nan=False), status=status, mimetype="application/json")
 
 
+# ============================================================
+# LIVE NFL WEATHER (MySportsWeather)
+# ============================================================
 def fetch_nfl_weather():
     url = "https://mysportsweather.com/nfl"
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"})
@@ -428,6 +437,9 @@ def fetch_nfl_weather():
         return {"source": url, "updated": datetime.now().strftime("%b %d, %I:%M %p"), "games": [], "error": str(e)}
 
 
+# ============================================================
+# ROUTES
+# ============================================================
 @app.route("/manifest.json")
 def manifest():
     return safe_json({
@@ -508,7 +520,7 @@ def index():
 
 
 # ============================================================
-# FRONTEND (ZERO-STROBE SMOOTH MALTESE RUSH + FASTER START)
+# FRONTEND (PENNY RUSH BONK THROW + FULL-SCREEN DESKTOP LAYOUT)
 # ============================================================
 HTML_PAGE = r'''<!DOCTYPE html>
 <html lang="en">
@@ -658,9 +670,11 @@ HTML_PAGE = r'''<!DOCTYPE html>
     padding-top: max(env(safe-area-inset-top, 0px), 44px);
   }
   .topbar-inner {
-    max-width: 1480px; margin: 0 auto; padding: 12px 18px;
+    width: 100%; margin: 0 auto; padding: 12px 24px;
     display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
   }
+  body.mode-mobile .topbar-inner { max-width: 720px; padding: 12px 16px; }
+
   .brand { display: flex; align-items: center; gap: 10px; }
   .brand-pill {
     background: var(--espn-red); color: #fff; font-weight: 900; font-style: italic;
@@ -692,9 +706,11 @@ HTML_PAGE = r'''<!DOCTYPE html>
 
   .nav-bar { background: #101319; border-bottom: 1px solid var(--border); }
   .nav-inner {
-    max-width: 1480px; margin: 0 auto; padding: 0 18px;
+    width: 100%; margin: 0 auto; padding: 0 24px;
     display: flex; gap: 6px; overflow-x: auto;
   }
+  body.mode-mobile .nav-inner { max-width: 720px; padding: 0 12px; }
+
   .nav-tab {
     background: transparent; border: none; color: var(--muted);
     padding: 12px 16px; font-size: 13px; font-weight: 800; cursor: pointer;
@@ -702,13 +718,19 @@ HTML_PAGE = r'''<!DOCTYPE html>
   }
   .nav-tab.active { color: #fff; border-bottom-color: var(--espn-red); }
 
-  .app-shell { margin: 0 auto; padding: 16px 16px 40px; }
+  /* FULL-WIDTH DESKTOP UTILIZATION */
+  .app-shell { margin: 0 auto; padding: 16px 16px 32px; }
   body.mode-mobile .app-shell { max-width: 720px; }
-  body.mode-desktop .app-shell { max-width: 1480px; padding: 20px 24px 40px; }
+  body.mode-desktop .app-shell {
+    width: 100%;
+    max-width: none;
+    padding: 18px 28px 28px;
+    min-height: calc(100vh - 110px);
+  }
 
   .studio-grid { display: block; }
   body.mode-desktop .studio-grid {
-    display: grid; grid-template-columns: 310px 1fr; gap: 20px; align-items: start;
+    display: grid; grid-template-columns: 340px 1fr; gap: 24px; align-items: start;
   }
 
   .lineup-sidebar {
@@ -729,6 +751,7 @@ HTML_PAGE = r'''<!DOCTYPE html>
   }
   body.mode-desktop .lu-item {
     min-width: 0; display: flex; justify-content: space-between; align-items: center;
+    padding: 12px 14px;
   }
   .lu-item.active { border-color: var(--espn-red); background: rgba(204, 0, 0, 0.14); }
   .lu-rank { font-weight: 900; font-size: 14px; }
@@ -736,12 +759,12 @@ HTML_PAGE = r'''<!DOCTYPE html>
   .lu-sal { color: var(--muted); font-size: 11px; }
 
   .kpi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 14px; }
-  body.mode-desktop .kpi-grid { grid-template-columns: repeat(5, 1fr); gap: 12px; }
+  body.mode-desktop .kpi-grid { grid-template-columns: repeat(5, 1fr); gap: 14px; }
   .kpi-card {
-    background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px;
   }
   .kpi-label { font-size: 11px; color: var(--muted); text-transform: uppercase; font-weight: 700; }
-  .kpi-val { font-size: 21px; font-weight: 900; margin-top: 4px; }
+  .kpi-val { font-size: 22px; font-weight: 900; margin-top: 4px; }
 
   .stage-toolbar {
     display: flex; justify-content: space-between; align-items: center; gap: 10px;
@@ -761,7 +784,7 @@ HTML_PAGE = r'''<!DOCTYPE html>
   table { width: 100%; border-collapse: collapse; }
   th, td { padding: 11px 12px; text-align: left; border-bottom: 1px solid var(--border); font-size: 13px; }
   th { background: #10141b; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.6px; }
-  body.mode-desktop th, body.mode-desktop td { padding: 13px 16px; font-size: 14px; }
+  body.mode-desktop th, body.mode-desktop td { padding: 14px 18px; font-size: 14px; }
   .pos-badge {
     display: inline-block; width: 42px; text-align: center; padding: 3px 0;
     border-radius: 5px; font-size: 11px; font-weight: 900; background: #262e3d; color: #fff;
@@ -794,35 +817,71 @@ HTML_PAGE = r'''<!DOCTYPE html>
     padding: 8px 12px; border-radius: 8px; font-weight: 700; font-size: 13px;
   }
   .compare-grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
-  body.mode-desktop .compare-grid { grid-template-columns: repeat(2, 1fr); gap: 18px; }
+  body.mode-desktop .compare-grid { grid-template-columns: repeat(2, 1fr); gap: 22px; }
   .shared-row { background: rgba(34, 197, 94, 0.12); }
 
   .weather-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
-  body.mode-desktop .weather-grid { grid-template-columns: repeat(3, 1fr); gap: 14px; }
-  .w-card { background: var(--panel); border: 1px solid var(--border); border-radius: 11px; padding: 14px; }
+  body.mode-desktop .weather-grid { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; }
+  .w-card { background: var(--panel); border: 1px solid var(--border); border-radius: 11px; padding: 16px; }
   .w-card.alert { border-color: var(--amber); }
   .w-match { font-weight: 900; font-size: 15px; margin-bottom: 6px; }
   .w-meta { display: flex; gap: 10px; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
 
-  .bar-wrap { background: #0e1117; height: 8px; border-radius: 999px; overflow: hidden; width: 120px; }
+  .bar-wrap { background: #0e1117; height: 8px; border-radius: 999px; overflow: hidden; width: 160px; }
   .bar-fill { background: var(--espn-red); height: 100%; }
 
-  .game-wrap { max-width: 520px; margin: 0 auto; text-align: center; }
-  .game-hud {
+  /* PENNY RUSH — MOBILE COMPACT + DESKTOP WIDESCREEN FULL-HEIGHT ARCADE */
+  .game-layout { display: block; max-width: 500px; margin: 0 auto; text-align: center; }
+  body.mode-desktop .game-layout {
+    max-width: none;
+    display: grid;
+    grid-template-columns: 1fr 340px;
+    gap: 24px;
+    align-items: stretch;
+  }
+  .game-stage-box {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+  }
+  .game-hud-mobile {
     display: flex; justify-content: space-between; align-items: center;
     background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
-    padding: 10px 14px; margin-bottom: 12px; font-weight: 800; font-size: 14px;
+    padding: 10px 14px; margin-bottom: 12px; font-weight: 800; font-size: 14px; width: 100%;
   }
+  body.mode-desktop .game-hud-mobile { display: none; }
+
+  .game-side-panel {
+    display: none;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+    padding: 20px; text-align: left; flex-direction: column; justify-content: space-between;
+  }
+  body.mode-desktop .game-side-panel { display: flex; }
+
+  .arcade-stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 14px 0; }
+  .arcade-stat {
+    background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 12px;
+  }
+  .arcade-stat-label { font-size: 11px; color: var(--muted); text-transform: uppercase; font-weight: 800; }
+  .arcade-stat-val { font-size: 26px; font-weight: 900; margin-top: 4px; }
+
   #rushCanvas {
     width: 100%; max-width: 440px; height: auto;
     border-radius: 12px; border: 2px solid var(--border);
-    background: #155d30; display: block; margin: 0 auto;
-    touch-action: none;
+    background: #14532d; display: block; margin: 0 auto;
+    touch-action: none; cursor: crosshair;
     will-change: transform;
+  }
+  body.mode-desktop #rushCanvas {
+    max-width: none;
+    width: auto;
+    height: calc(100vh - 285px);
+    min-height: 520px;
+    max-height: 780px;
+    aspect-ratio: 420 / 540;
   }
   .game-controls {
     display: flex; gap: 12px; justify-content: center; margin-top: 12px; flex-wrap: wrap;
   }
+  body.mode-desktop .game-controls { display: none; }
   .game-touch-btn {
     min-width: 120px; padding: 12px 18px; font-size: 15px; font-weight: 900;
     border-radius: 10px; background: var(--panel-2); color: #fff;
@@ -935,7 +994,7 @@ HTML_PAGE = r'''<!DOCTYPE html>
     <button class="nav-tab" onclick="switchTab('compare', this)">Compare Lineups</button>
     <button class="nav-tab" onclick="switchTab('exposure', this)">Player Exposure</button>
     <button class="nav-tab" onclick="switchTab('weather', this)">NFL Weather</button>
-    <button class="nav-tab" onclick="switchTab('game', this)">🏈 Maltese Rush</button>
+    <button class="nav-tab" onclick="switchTab('game', this)">🏈 Penny Rush</button>
   </div>
 </div>
 
@@ -1029,21 +1088,61 @@ HTML_PAGE = r'''<!DOCTYPE html>
     </div>
   </div>
 
+  <!-- PENNY RUSH MINI-GAME -->
   <div id="tab-game" class="tab-pane">
-    <div class="game-wrap">
-      <div class="game-hud">
-        <span>Yards: <b id="hudYards" style="color:var(--green)">0</b></span>
-        <span>TDs: <b id="hudTDs" style="color:var(--amber)">0</b></span>
-        <span>Best: <b id="hudBest" style="color:var(--blue)">0</b></span>
-        <button class="btn btn-red" onclick="startRushGame()">New Drive</button>
+    <div class="game-layout">
+      <div class="game-stage-box">
+        <div class="game-hud-mobile">
+          <span>Yards: <b id="hudYards" style="color:var(--green)">0</b></span>
+          <span>TDs: <b id="hudTDs" style="color:var(--amber)">0</b></span>
+          <span>Bonks: <b id="hudBonks" style="color:#f472b6">0</b></span>
+          <span>Best: <b id="hudBest" style="color:var(--blue)">0</b></span>
+          <button class="btn btn-red" onclick="startRushGame()">New</button>
+        </div>
+        <canvas id="rushCanvas" width="420" height="540"></canvas>
+        <div style="font-size:12px;color:var(--muted);margin-top:8px;">
+          <b>Penny Rush:</b> Swipe to move &amp; <b>Tap</b> to throw a BONK football (Desktop: <b>A/D</b> + <b>Left Click</b>)!
+        </div>
+        <div class="game-controls">
+          <button class="game-touch-btn" id="btnLeft">◀ LEFT</button>
+          <button class="game-touch-btn" id="btnRight">RIGHT ▶</button>
+        </div>
       </div>
-      <canvas id="rushCanvas" width="420" height="540"></canvas>
-      <div style="font-size:12px;color:var(--muted);margin-top:8px;">
-        Swipe left/right on the field on iPhone, or use <b>A</b> / <b>D</b> on keyboard!
-      </div>
-      <div class="game-controls">
-        <button class="game-touch-btn" id="btnLeft">◀ LEFT (A)</button>
-        <button class="game-touch-btn" id="btnRight">RIGHT (D) ▶</button>
+
+      <!-- DESKTOP WIDESCREEN ARCADE SIDEBAR -->
+      <div class="game-side-panel">
+        <div>
+          <div style="font-size:11px;font-weight:800;color:var(--espn-red);letter-spacing:1.5px;text-transform:uppercase;">ESPN ARCADE</div>
+          <h2 style="font-size:24px;font-weight:900;margin-top:4px;">🏈 PENNY RUSH</h2>
+          <p style="font-size:13px;color:var(--muted);margin-top:6px;line-height:1.5;">
+            Dodge rushing Australian Shepherds and thrown bones — or blast them off the field with a <b>BONK!</b> football!
+          </p>
+          <div class="arcade-stat-grid">
+            <div class="arcade-stat">
+              <div class="arcade-stat-label">Yards</div>
+              <div class="arcade-stat-val" id="deskYards" style="color:var(--green)">0</div>
+            </div>
+            <div class="arcade-stat">
+              <div class="arcade-stat-label">Touchdowns</div>
+              <div class="arcade-stat-val" id="deskTDs" style="color:var(--amber)">0</div>
+            </div>
+            <div class="arcade-stat">
+              <div class="arcade-stat-label">Bonks</div>
+              <div class="arcade-stat-val" id="deskBonks" style="color:#f472b6">0</div>
+            </div>
+            <div class="arcade-stat">
+              <div class="arcade-stat-label">Best Yards</div>
+              <div class="arcade-stat-val" id="deskBest" style="color:var(--blue)">0</div>
+            </div>
+          </div>
+          <div style="background:var(--panel-2);border:1px solid var(--border);border-radius:10px;padding:12px;font-size:13px;line-height:1.7;">
+            <div><b>A / D</b> — Move Penny Left &amp; Right</div>
+            <div><b>Left Click</b> — Throw Football (<b>BONK!</b>)</div>
+            <div><b>Every 100 Yds</b> — Touchdown Speed Boost</div>
+            <div><b>Every 7 Sec</b> — Black-and-Tan Bone Thrower</div>
+          </div>
+        </div>
+        <button class="btn btn-red" style="width:100%;padding:12px;font-size:14px;margin-top:16px;" onclick="startRushGame()">Start New Drive</button>
       </div>
     </div>
   </div>
@@ -1330,28 +1429,53 @@ HTML_PAGE = r'''<!DOCTYPE html>
   }
 
   // ============================================================
-  // 2D MALTESE RUSH (ZERO-STROBE 120px WRAP + FASTER START)
+  // PENNY RUSH (THROW FOOTBALL + FUNNY "BONK!" KNOCK-OFF)
   // ============================================================
   const rush = {
     running: false,
     over: false,
     playerX: 210,
-    playerY: 455,
+    playerY: 465,
     keys: { left: false, right: false },
     tacklers: [],
+    bones: [],
+    footballs: [],
+    bonks: [],
+    lastThrowTs: 0,
+    bonkCount: 0,
     yards: 0,
     lastDisplayedYards: -1,
     tds: 0,
     best: parseInt(localStorage.getItem("ms921_rush_best") || "0", 10),
     scrollY: 0,
     spawnAcc: 0,
-    baseSpeed: 185,   // snappier starting speed (px/sec)
-    speed: 185,
+    blackShepAcc: 0,
+    baseSpeed: 170,
+    speed: 170,
     lastTs: 0,
     rafId: null,
   };
 
-  document.getElementById("hudBest").textContent = rush.best;
+  function syncRushHud() {
+    const y = Math.floor(rush.yards);
+    document.getElementById("hudYards").textContent = y;
+    document.getElementById("deskYards").textContent = y;
+    document.getElementById("hudTDs").textContent = rush.tds;
+    document.getElementById("deskTDs").textContent = rush.tds;
+    document.getElementById("hudBonks").textContent = rush.bonkCount;
+    document.getElementById("deskBonks").textContent = rush.bonkCount;
+    document.getElementById("hudBest").textContent = rush.best;
+    document.getElementById("deskBest").textContent = rush.best;
+  }
+  syncRushHud();
+
+  function throwPennyFootball() {
+    if (!rush.running) return;
+    const now = performance.now();
+    if (now - rush.lastThrowTs < 320) return;
+    rush.lastThrowTs = now;
+    rush.footballs.push({ x: rush.playerX, y: rush.playerY - 22, vy: -460, rot: 0 });
+  }
 
   window.addEventListener("keydown", (e) => {
     const k = e.key.toLowerCase();
@@ -1377,26 +1501,43 @@ HTML_PAGE = r'''<!DOCTYPE html>
   bindTouchHold("btnLeft", "left");
   bindTouchHold("btnRight", "right");
 
-  (function bindCanvasSwipe() {
+  // DESKTOP LEFT CLICK = THROW FOOTBALL; MOBILE SWIPE = MOVE, QUICK TAP = THROW FOOTBALL
+  (function bindCanvasInputs() {
     const canvas = document.getElementById("rushCanvas");
+
+    canvas.addEventListener("mousedown", (e) => {
+      if (e.button === 0) throwPennyFootball();
+    });
+
+    let startTouchX = null;
     let lastTouchX = null;
+    let movedDist = 0;
+
     canvas.addEventListener("touchstart", (e) => {
       if (!e.touches.length) return;
       e.preventDefault();
-      lastTouchX = e.touches[0].clientX;
+      startTouchX = e.touches[0].clientX;
+      lastTouchX = startTouchX;
+      movedDist = 0;
     }, { passive: false });
 
     canvas.addEventListener("touchmove", (e) => {
       if (!e.touches.length || lastTouchX === null) return;
       e.preventDefault();
+      const curX = e.touches[0].clientX;
+      movedDist += Math.abs(curX - lastTouchX);
       const rect = canvas.getBoundingClientRect();
       const scaleX = canvas.width / Math.max(rect.width, 1);
-      const dx = (e.touches[0].clientX - lastTouchX) * scaleX * 1.25;
-      lastTouchX = e.touches[0].clientX;
+      const dx = (curX - lastTouchX) * scaleX * 1.25;
+      lastTouchX = curX;
       rush.playerX = Math.max(36, Math.min(canvas.width - 36, rush.playerX + dx));
     }, { passive: false });
 
-    canvas.addEventListener("touchend", () => { lastTouchX = null; });
+    canvas.addEventListener("touchend", () => {
+      if (movedDist < 10) throwPennyFootball();
+      startTouchX = null;
+      lastTouchX = null;
+    });
   })();
 
   function startRushGame() {
@@ -1405,21 +1546,25 @@ HTML_PAGE = r'''<!DOCTYPE html>
     rush.over = false;
     rush.playerX = 210;
     rush.tacklers = [];
+    rush.bones = [];
+    rush.footballs = [];
+    rush.bonks = [];
+    rush.bonkCount = 0;
     rush.yards = 0;
     rush.lastDisplayedYards = 0;
     rush.tds = 0;
     rush.scrollY = 0;
     rush.spawnAcc = 0;
+    rush.blackShepAcc = 0;
     rush.speed = rush.baseSpeed;
     rush.lastTs = performance.now();
-    document.getElementById("hudYards").textContent = "0";
-    document.getElementById("hudTDs").textContent = "0";
+    syncRushHud();
     rush.rafId = requestAnimationFrame(rushLoop);
   }
 
-  function drawMalteseCanvas(ctx, x, y) {
+  function drawPennyCanvas(ctx, x, y) {
     ctx.save();
-    ctx.translate(Math.round(x), Math.round(y));
+    ctx.translate(x, y);
     ctx.fillStyle = "#f1f5f9";
     ctx.beginPath(); ctx.ellipse(-15, -4, 7, 11, 0.25, 0, Math.PI * 2); ctx.fill();
     ctx.beginPath(); ctx.ellipse(15, -4, 7, 11, -0.25, 0, Math.PI * 2); ctx.fill();
@@ -1437,25 +1582,105 @@ HTML_PAGE = r'''<!DOCTYPE html>
     ctx.restore();
   }
 
-  function drawAussieTackler(ctx, x, y) {
+  function drawShepherdTackler(ctx, t) {
+    const coat = t.isBlackTan ? "#18181b" : "#8b5a2b";
+    const accent = t.isBlackTan ? "#d99b52" : "#ffffff";
+    const brow = t.isBlackTan ? "#f59e0b" : "#fbbf24";
     ctx.save();
-    ctx.translate(Math.round(x), Math.round(y));
-    ctx.fillStyle = "#8b5a2b";
+    ctx.translate(t.x, t.y);
+    if (t.rot) ctx.rotate(t.rot);
+    ctx.fillStyle = coat;
     ctx.beginPath(); ctx.ellipse(-15, -6, 7, 10, 0.3, 0, Math.PI * 2); ctx.fill();
     ctx.beginPath(); ctx.ellipse(15, -6, 7, 10, -0.3, 0, Math.PI * 2); ctx.fill();
     ctx.beginPath(); ctx.ellipse(0, 12, 16, 13, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "#ffffff";
+    ctx.fillStyle = accent;
     ctx.beginPath(); ctx.ellipse(0, 10, 9, 9, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "#8b5a2b";
+    ctx.fillStyle = coat;
     ctx.beginPath(); ctx.arc(0, -5, 15, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "#ffffff";
+    ctx.fillStyle = accent;
     ctx.fillRect(-3, -18, 6, 14);
-    ctx.fillStyle = "#fbbf24";
+    ctx.fillStyle = brow;
     ctx.fillRect(-9, -12, 5, 2.5);
     ctx.fillRect(4, -12, 5, 2.5);
     ctx.fillStyle = "#0b0d10";
     ctx.beginPath(); ctx.arc(-5, -6, 2.2, 0, Math.PI * 2); ctx.arc(5, -6, 2.2, 0, Math.PI * 2); ctx.fill();
     ctx.beginPath(); ctx.ellipse(0, -1, 2.8, 2, 0, 0, Math.PI * 2); ctx.fill();
+    if (t.isBlackTan) {
+      ctx.strokeStyle = "#f59e0b"; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(0, 2, 19, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawBone(ctx, x, y, rot) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rot);
+    ctx.fillStyle = "#f8fafc";
+    ctx.strokeStyle = "#94a3b8";
+    ctx.lineWidth = 1.4;
+    ctx.fillRect(-10, -3.5, 20, 7);
+    ctx.beginPath();
+    ctx.arc(-10, -4, 4.2, 0, Math.PI * 2);
+    ctx.arc(-10, 4, 4.2, 0, Math.PI * 2);
+    ctx.arc(10, -4, 4.2, 0, Math.PI * 2);
+    ctx.arc(10, 4, 4.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawThrownFootball(ctx, f) {
+    ctx.save();
+    ctx.translate(f.x, f.y);
+    ctx.rotate(f.rot);
+    ctx.fillStyle = "#92400e";
+    ctx.strokeStyle = "#fde68a";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 11, 6.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(-4, 0); ctx.lineTo(4, 0);
+    ctx.moveTo(-2, -2.5); ctx.lineTo(-2, 2.5);
+    ctx.moveTo(2, -2.5); ctx.lineTo(2, 2.5);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawBonkBurst(ctx, bk) {
+    const alpha = Math.max(0, bk.ttl / 0.55);
+    const scale = 1 + (0.55 - bk.ttl) * 0.7;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(bk.x, bk.y);
+    ctx.scale(scale, scale);
+    // Comic starburst
+    ctx.fillStyle = "#facc15";
+    ctx.strokeStyle = "#cc0000";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    const spikes = 10;
+    for (let i = 0; i < spikes * 2; i++) {
+      const r = i % 2 === 0 ? 28 : 15;
+      const a = (i * Math.PI) / spikes;
+      const px = Math.cos(a) * r;
+      const py = Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Funny BONK! text
+    ctx.fillStyle = "#111827";
+    ctx.font = "900 13px Impact, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("BONK!", 0, 1);
     ctx.restore();
   }
 
@@ -1471,65 +1696,151 @@ HTML_PAGE = r'''<!DOCTYPE html>
       if (rush.keys.left) rush.playerX = Math.max(36, rush.playerX - moveSpeed * dt);
       if (rush.keys.right) rush.playerX = Math.min(W - 36, rush.playerX + moveSpeed * dt);
 
-      // Wrap at 120px to match the 120px turf-stripe period (eliminates strobe!)
-      rush.scrollY = (rush.scrollY + rush.speed * dt) % 120;
+      rush.scrollY = (rush.scrollY + rush.speed * dt) % 60;
       rush.yards += (rush.speed * dt) * 0.085;
 
       const wholeYards = Math.floor(rush.yards);
       if (wholeYards !== rush.lastDisplayedYards) {
         rush.lastDisplayedYards = wholeYards;
-        document.getElementById("hudYards").textContent = wholeYards;
         const newTDs = Math.floor(wholeYards / 100);
         if (newTDs > rush.tds) {
           rush.tds = newTDs;
-          rush.speed = Math.min(rush.baseSpeed + rush.tds * 34, 410);
-          document.getElementById("hudTDs").textContent = rush.tds;
+          rush.speed = Math.min(rush.baseSpeed + rush.tds * 34, 420);
           showToast(`TOUCHDOWN #${rush.tds}! Speed Increased!`);
         }
+        syncRushHud();
       }
 
+      // Regular Brown Australian Shepherd tacklers
       rush.spawnAcc += dt;
-      const spawnInterval = Math.max(0.45, 0.92 - rush.tds * 0.08);
+      const spawnInterval = Math.max(0.48, 0.98 - rush.tds * 0.08);
       if (rush.spawnAcc >= spawnInterval) {
         rush.spawnAcc = 0;
         const laneX = 44 + Math.random() * (W - 88);
-        rush.tacklers.push({ x: laneX, y: -30, vy: rush.speed + 28 + Math.random() * 28 });
+        rush.tacklers.push({ x: laneX, y: -30, vx: 0, vy: rush.speed + 28 + Math.random() * 32, rot: 0, bonked: false, isBlackTan: false, threwBone: true });
       }
 
-      for (let i = rush.tacklers.length - 1; i >= 0; i--) {
-        const t = rush.tacklers[i];
-        t.y += t.vy * dt;
-        const dx = t.x - rush.playerX;
-        const dy = t.y - rush.playerY;
-        if (dx * dx + dy * dy < 729) {
-          rush.running = false;
-          rush.over = true;
-          if (wholeYards > rush.best) {
-            rush.best = wholeYards;
-            localStorage.setItem("ms921_rush_best", String(rush.best));
-            document.getElementById("hudBest").textContent = rush.best;
+      // Every 7 seconds: Black-and-Tan Shepherd that throws a bone ahead
+      rush.blackShepAcc += dt;
+      if (rush.blackShepAcc >= 7.0) {
+        rush.blackShepAcc = 0;
+        const laneX = 54 + Math.random() * (W - 108);
+        rush.tacklers.push({ x: laneX, y: -34, vx: 0, vy: rush.speed + 18, rot: 0, bonked: false, isBlackTan: true, threwBone: false });
+      }
+
+      // Update Penny's thrown footballs + BONK collisions
+      for (let fi = rush.footballs.length - 1; fi >= 0; fi--) {
+        const f = rush.footballs[fi];
+        f.y += f.vy * dt;
+        f.rot += 14 * dt;
+        let hit = false;
+
+        for (let ti = 0; ti < rush.tacklers.length; ti++) {
+          const t = rush.tacklers[ti];
+          if (t.bonked) continue;
+          const dx = f.x - t.x, dy = f.y - t.y;
+          if (dx * dx + dy * dy < 900) {
+            t.bonked = true;
+            t.vx = (t.x < W / 2 ? -1 : 1) * 440;
+            t.vy = -120;
+            rush.bonks.push({ x: t.x, y: t.y - 10, ttl: 0.55 });
+            rush.bonkCount++;
+            syncRushHud();
+            hit = true;
+            break;
           }
         }
-        if (t.y > H + 40) rush.tacklers.splice(i, 1);
+
+        if (!hit) {
+          for (let bi = 0; bi < rush.bones.length; bi++) {
+            const b = rush.bones[bi];
+            if (b.bonked) continue;
+            const dx = f.x - b.x, dy = f.y - b.y;
+            if (dx * dx + dy * dy < 676) {
+              b.bonked = true;
+              b.vx = (b.x < W / 2 ? -1 : 1) * 460;
+              b.vy = -140;
+              rush.bonks.push({ x: b.x, y: b.y, ttl: 0.55 });
+              rush.bonkCount++;
+              syncRushHud();
+              hit = true;
+              break;
+            }
+          }
+        }
+
+        if (hit || f.y < -30) rush.footballs.splice(fi, 1);
+      }
+
+      // Update tacklers
+      for (let i = rush.tacklers.length - 1; i >= 0; i--) {
+        const t = rush.tacklers[i];
+        t.x += t.vx * dt;
+        t.y += t.vy * dt;
+        if (t.bonked) {
+          t.rot += (t.vx > 0 ? 12 : -12) * dt;
+        } else {
+          if (t.isBlackTan && !t.threwBone && t.y >= 72) {
+            t.threwBone = true;
+            rush.bones.push({ x: t.x, y: t.y + 24, vx: 0, vy: rush.speed + 155, rot: 0, bonked: false });
+          }
+          const dx = t.x - rush.playerX, dy = t.y - rush.playerY;
+          if (dx * dx + dy * dy < 729) {
+            rush.running = false;
+            rush.over = true;
+            if (wholeYards > rush.best) {
+              rush.best = wholeYards;
+              localStorage.setItem("ms921_rush_best", String(rush.best));
+              syncRushHud();
+            }
+          }
+        }
+        if (t.y > H + 50 || t.x < -60 || t.x > W + 60) rush.tacklers.splice(i, 1);
+      }
+
+      // Update bones
+      for (let i = rush.bones.length - 1; i >= 0; i--) {
+        const b = rush.bones[i];
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+        b.rot += (b.bonked ? 16 : 9.5) * dt;
+        if (!b.bonked) {
+          const dx = b.x - rush.playerX, dy = b.y - rush.playerY;
+          if (dx * dx + dy * dy < 529) {
+            rush.running = false;
+            rush.over = true;
+            if (wholeYards > rush.best) {
+              rush.best = wholeYards;
+              localStorage.setItem("ms921_rush_best", String(rush.best));
+              syncRushHud();
+            }
+          }
+        }
+        if (b.y > H + 40 || b.x < -50 || b.x > W + 50) rush.bones.splice(i, 1);
+      }
+
+      // Update BONK! effects
+      for (let i = rush.bonks.length - 1; i >= 0; i--) {
+        rush.bonks[i].ttl -= dt;
+        if (rush.bonks[i].ttl <= 0) rush.bonks.splice(i, 1);
       }
     }
 
-    // Smooth, zero-strobe 2D turf rendering
-    const offset = Math.round(rush.scrollY);
-    ctx.fillStyle = "#155d30";
+    // Draw 2D Football Field
+    ctx.fillStyle = "#166534";
     ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = "#186a37";
-    for (let y = -120 + offset; y < H; y += 120) {
+    ctx.fillStyle = "#15803d";
+    for (let y = -60 + rush.scrollY; y < H; y += 120) {
       ctx.fillRect(0, y, W, 60);
     }
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, 10, H);
     ctx.fillRect(W - 10, 0, 10, H);
 
-    ctx.strokeStyle = "rgba(255,255,255,0.45)";
+    ctx.strokeStyle = "rgba(255,255,255,0.6)";
     ctx.lineWidth = 2;
     ctx.beginPath();
-    for (let y = -120 + offset; y < H; y += 60) {
+    for (let y = -60 + rush.scrollY; y < H; y += 60) {
       ctx.moveTo(10, y); ctx.lineTo(W - 10, y);
       for (let h = 15; h < 60; h += 15) {
         ctx.moveTo(135, y + h); ctx.lineTo(145, y + h);
@@ -1538,10 +1849,11 @@ HTML_PAGE = r'''<!DOCTYPE html>
     }
     ctx.stroke();
 
-    for (let i = 0; i < rush.tacklers.length; i++) {
-      drawAussieTackler(ctx, rush.tacklers[i].x, rush.tacklers[i].y);
-    }
-    drawMalteseCanvas(ctx, rush.playerX, rush.playerY);
+    for (let i = 0; i < rush.bones.length; i++) drawBone(ctx, rush.bones[i].x, rush.bones[i].y, rush.bones[i].rot);
+    for (let i = 0; i < rush.footballs.length; i++) drawThrownFootball(ctx, rush.footballs[i]);
+    for (let i = 0; i < rush.tacklers.length; i++) drawShepherdTackler(ctx, rush.tacklers[i]);
+    drawPennyCanvas(ctx, rush.playerX, rush.playerY);
+    for (let i = 0; i < rush.bonks.length; i++) drawBonkBurst(ctx, rush.bonks[i]);
 
     if (rush.over) {
       ctx.fillStyle = "rgba(0,0,0,0.68)";
@@ -1549,13 +1861,13 @@ HTML_PAGE = r'''<!DOCTYPE html>
       ctx.fillStyle = "#ffffff";
       ctx.font = "900 28px sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText("TACKLED!", W / 2, H / 2 - 20);
+      ctx.fillText("TACKLED!", W / 2, H / 2 - 22);
       ctx.font = "700 16px sans-serif";
       ctx.fillStyle = "#22c55e";
-      ctx.fillText(`Total Yards: ${Math.floor(rush.yards)}  •  TDs: ${rush.tds}`, W / 2, H / 2 + 14);
+      ctx.fillText(`Yards: ${Math.floor(rush.yards)}  •  TDs: ${rush.tds}  •  Bonks: ${rush.bonkCount}`, W / 2, H / 2 + 12);
       ctx.fillStyle = "#9aa4b2";
       ctx.font = "600 13px sans-serif";
-      ctx.fillText("Tap 'New Drive' to play again!", W / 2, H / 2 + 44);
+      ctx.fillText("Click 'New Drive' to play Penny Rush again!", W / 2, H / 2 + 44);
     }
 
     if (rush.running) {
