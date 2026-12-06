@@ -520,7 +520,7 @@ def index():
 
 
 # ============================================================
-# FRONTEND (PENNY RUSH BONK THROW + FULL-SCREEN DESKTOP LAYOUT)
+# FRONTEND (NO-STROBE TURF + STIFF PAWS + +15% SPEED)
 # ============================================================
 HTML_PAGE = r'''<!DOCTYPE html>
 <html lang="en">
@@ -718,7 +718,6 @@ HTML_PAGE = r'''<!DOCTYPE html>
   }
   .nav-tab.active { color: #fff; border-bottom-color: var(--espn-red); }
 
-  /* FULL-WIDTH DESKTOP UTILIZATION */
   .app-shell { margin: 0 auto; padding: 16px 16px 32px; }
   body.mode-mobile .app-shell { max-width: 720px; }
   body.mode-desktop .app-shell {
@@ -830,7 +829,6 @@ HTML_PAGE = r'''<!DOCTYPE html>
   .bar-wrap { background: #0e1117; height: 8px; border-radius: 999px; overflow: hidden; width: 160px; }
   .bar-fill { background: var(--espn-red); height: 100%; }
 
-  /* PENNY RUSH — MOBILE COMPACT + DESKTOP WIDESCREEN FULL-HEIGHT ARCADE */
   .game-layout { display: block; max-width: 500px; margin: 0 auto; text-align: center; }
   body.mode-desktop .game-layout {
     max-width: none;
@@ -845,7 +843,7 @@ HTML_PAGE = r'''<!DOCTYPE html>
   .game-hud-mobile {
     display: flex; justify-content: space-between; align-items: center;
     background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
-    padding: 10px 14px; margin-bottom: 12px; font-weight: 800; font-size: 14px; width: 100%;
+    padding: 10px 14px; margin-bottom: 12px; font-weight: 800; font-size: 13px; width: 100%;
   }
   body.mode-desktop .game-hud-mobile { display: none; }
 
@@ -1095,7 +1093,7 @@ HTML_PAGE = r'''<!DOCTYPE html>
         <div class="game-hud-mobile">
           <span>Yards: <b id="hudYards" style="color:var(--green)">0</b></span>
           <span>TDs: <b id="hudTDs" style="color:var(--amber)">0</b></span>
-          <span>Bonks: <b id="hudBonks" style="color:#f472b6">0</b></span>
+          <span>Stiff Paws: <b id="hudBonks" style="color:#f472b6">0</b></span>
           <span>Best: <b id="hudBest" style="color:var(--blue)">0</b></span>
           <button class="btn btn-red" onclick="startRushGame()">New</button>
         </div>
@@ -1109,7 +1107,6 @@ HTML_PAGE = r'''<!DOCTYPE html>
         </div>
       </div>
 
-      <!-- DESKTOP WIDESCREEN ARCADE SIDEBAR -->
       <div class="game-side-panel">
         <div>
           <div style="font-size:11px;font-weight:800;color:var(--espn-red);letter-spacing:1.5px;text-transform:uppercase;">ESPN ARCADE</div>
@@ -1127,7 +1124,7 @@ HTML_PAGE = r'''<!DOCTYPE html>
               <div class="arcade-stat-val" id="deskTDs" style="color:var(--amber)">0</div>
             </div>
             <div class="arcade-stat">
-              <div class="arcade-stat-label">Bonks</div>
+              <div class="arcade-stat-label">Stiff Paws</div>
               <div class="arcade-stat-val" id="deskBonks" style="color:#f472b6">0</div>
             </div>
             <div class="arcade-stat">
@@ -1429,7 +1426,7 @@ HTML_PAGE = r'''<!DOCTYPE html>
   }
 
   // ============================================================
-  // PENNY RUSH (THROW FOOTBALL + FUNNY "BONK!" KNOCK-OFF)
+  // PENNY RUSH (SMOOTH 120px TURF SCROLL + STIFF PAWS + +15% SPEED)
   // ============================================================
   const rush = {
     running: false,
@@ -1450,8 +1447,8 @@ HTML_PAGE = r'''<!DOCTYPE html>
     scrollY: 0,
     spawnAcc: 0,
     blackShepAcc: 0,
-    baseSpeed: 170,
-    speed: 170,
+    baseSpeed: 196,
+    speed: 196,
     lastTs: 0,
     rafId: null,
   };
@@ -1472,9 +1469,9 @@ HTML_PAGE = r'''<!DOCTYPE html>
   function throwPennyFootball() {
     if (!rush.running) return;
     const now = performance.now();
-    if (now - rush.lastThrowTs < 320) return;
+    if (now - rush.lastThrowTs < 300) return;
     rush.lastThrowTs = now;
-    rush.footballs.push({ x: rush.playerX, y: rush.playerY - 22, vy: -460, rot: 0 });
+    rush.footballs.push({ x: rush.playerX, y: rush.playerY - 22, vy: -500, rot: 0 });
   }
 
   window.addEventListener("keydown", (e) => {
@@ -1501,7 +1498,6 @@ HTML_PAGE = r'''<!DOCTYPE html>
   bindTouchHold("btnLeft", "left");
   bindTouchHold("btnRight", "right");
 
-  // DESKTOP LEFT CLICK = THROW FOOTBALL; MOBILE SWIPE = MOVE, QUICK TAP = THROW FOOTBALL
   (function bindCanvasInputs() {
     const canvas = document.getElementById("rushCanvas");
 
@@ -1658,7 +1654,6 @@ HTML_PAGE = r'''<!DOCTYPE html>
     ctx.globalAlpha = alpha;
     ctx.translate(bk.x, bk.y);
     ctx.scale(scale, scale);
-    // Comic starburst
     ctx.fillStyle = "#facc15";
     ctx.strokeStyle = "#cc0000";
     ctx.lineWidth = 2.5;
@@ -1675,7 +1670,6 @@ HTML_PAGE = r'''<!DOCTYPE html>
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
-    // Funny BONK! text
     ctx.fillStyle = "#111827";
     ctx.font = "900 13px Impact, sans-serif";
     ctx.textAlign = "center";
@@ -1692,11 +1686,12 @@ HTML_PAGE = r'''<!DOCTYPE html>
     rush.lastTs = ts;
 
     if (rush.running) {
-      const moveSpeed = 290;
+      const moveSpeed = 330;
       if (rush.keys.left) rush.playerX = Math.max(36, rush.playerX - moveSpeed * dt);
       if (rush.keys.right) rush.playerX = Math.min(W - 36, rush.playerX + moveSpeed * dt);
 
-      rush.scrollY = (rush.scrollY + rush.speed * dt) % 60;
+      // Wrap at 120px (full dark+light stripe cycle) so turf glides smoothly with ZERO strobing!
+      rush.scrollY = (rush.scrollY + rush.speed * dt) % 120;
       rush.yards += (rush.speed * dt) * 0.085;
 
       const wholeYards = Math.floor(rush.yards);
@@ -1705,30 +1700,27 @@ HTML_PAGE = r'''<!DOCTYPE html>
         const newTDs = Math.floor(wholeYards / 100);
         if (newTDs > rush.tds) {
           rush.tds = newTDs;
-          rush.speed = Math.min(rush.baseSpeed + rush.tds * 34, 420);
+          rush.speed = Math.min(rush.baseSpeed + rush.tds * 38, 480);
           showToast(`TOUCHDOWN #${rush.tds}! Speed Increased!`);
         }
         syncRushHud();
       }
 
-      // Regular Brown Australian Shepherd tacklers
       rush.spawnAcc += dt;
-      const spawnInterval = Math.max(0.48, 0.98 - rush.tds * 0.08);
+      const spawnInterval = Math.max(0.42, 0.86 - rush.tds * 0.07);
       if (rush.spawnAcc >= spawnInterval) {
         rush.spawnAcc = 0;
         const laneX = 44 + Math.random() * (W - 88);
-        rush.tacklers.push({ x: laneX, y: -30, vx: 0, vy: rush.speed + 28 + Math.random() * 32, rot: 0, bonked: false, isBlackTan: false, threwBone: true });
+        rush.tacklers.push({ x: laneX, y: -30, vx: 0, vy: rush.speed + 32 + Math.random() * 34, rot: 0, bonked: false, isBlackTan: false, threwBone: true });
       }
 
-      // Every 7 seconds: Black-and-Tan Shepherd that throws a bone ahead
       rush.blackShepAcc += dt;
       if (rush.blackShepAcc >= 7.0) {
         rush.blackShepAcc = 0;
         const laneX = 54 + Math.random() * (W - 108);
-        rush.tacklers.push({ x: laneX, y: -34, vx: 0, vy: rush.speed + 18, rot: 0, bonked: false, isBlackTan: true, threwBone: false });
+        rush.tacklers.push({ x: laneX, y: -34, vx: 0, vy: rush.speed + 22, rot: 0, bonked: false, isBlackTan: true, threwBone: false });
       }
 
-      // Update Penny's thrown footballs + BONK collisions
       for (let fi = rush.footballs.length - 1; fi >= 0; fi--) {
         const f = rush.footballs[fi];
         f.y += f.vy * dt;
@@ -1772,7 +1764,6 @@ HTML_PAGE = r'''<!DOCTYPE html>
         if (hit || f.y < -30) rush.footballs.splice(fi, 1);
       }
 
-      // Update tacklers
       for (let i = rush.tacklers.length - 1; i >= 0; i--) {
         const t = rush.tacklers[i];
         t.x += t.vx * dt;
@@ -1782,7 +1773,7 @@ HTML_PAGE = r'''<!DOCTYPE html>
         } else {
           if (t.isBlackTan && !t.threwBone && t.y >= 72) {
             t.threwBone = true;
-            rush.bones.push({ x: t.x, y: t.y + 24, vx: 0, vy: rush.speed + 155, rot: 0, bonked: false });
+            rush.bones.push({ x: t.x, y: t.y + 24, vx: 0, vy: rush.speed + 170, rot: 0, bonked: false });
           }
           const dx = t.x - rush.playerX, dy = t.y - rush.playerY;
           if (dx * dx + dy * dy < 729) {
@@ -1798,7 +1789,6 @@ HTML_PAGE = r'''<!DOCTYPE html>
         if (t.y > H + 50 || t.x < -60 || t.x > W + 60) rush.tacklers.splice(i, 1);
       }
 
-      // Update bones
       for (let i = rush.bones.length - 1; i >= 0; i--) {
         const b = rush.bones[i];
         b.x += b.vx * dt;
@@ -1819,18 +1809,17 @@ HTML_PAGE = r'''<!DOCTYPE html>
         if (b.y > H + 40 || b.x < -50 || b.x > W + 50) rush.bones.splice(i, 1);
       }
 
-      // Update BONK! effects
       for (let i = rush.bonks.length - 1; i >= 0; i--) {
         rush.bonks[i].ttl -= dt;
         if (rush.bonks[i].ttl <= 0) rush.bonks.splice(i, 1);
       }
     }
 
-    // Draw 2D Football Field
+    // Draw smooth, non-strobing 2D Football Field
     ctx.fillStyle = "#166534";
     ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = "#15803d";
-    for (let y = -60 + rush.scrollY; y < H; y += 120) {
+    for (let y = -120 + rush.scrollY; y < H; y += 120) {
       ctx.fillRect(0, y, W, 60);
     }
     ctx.fillStyle = "#ffffff";
@@ -1840,7 +1829,7 @@ HTML_PAGE = r'''<!DOCTYPE html>
     ctx.strokeStyle = "rgba(255,255,255,0.6)";
     ctx.lineWidth = 2;
     ctx.beginPath();
-    for (let y = -60 + rush.scrollY; y < H; y += 60) {
+    for (let y = -120 + rush.scrollY; y < H; y += 60) {
       ctx.moveTo(10, y); ctx.lineTo(W - 10, y);
       for (let h = 15; h < 60; h += 15) {
         ctx.moveTo(135, y + h); ctx.lineTo(145, y + h);
@@ -1864,7 +1853,7 @@ HTML_PAGE = r'''<!DOCTYPE html>
       ctx.fillText("TACKLED!", W / 2, H / 2 - 22);
       ctx.font = "700 16px sans-serif";
       ctx.fillStyle = "#22c55e";
-      ctx.fillText(`Yards: ${Math.floor(rush.yards)}  •  TDs: ${rush.tds}  •  Bonks: ${rush.bonkCount}`, W / 2, H / 2 + 12);
+      ctx.fillText(`Yards: ${Math.floor(rush.yards)}  •  TDs: ${rush.tds}  •  Stiff Paws: ${rush.bonkCount}`, W / 2, H / 2 + 12);
       ctx.fillStyle = "#9aa4b2";
       ctx.font = "600 13px sans-serif";
       ctx.fillText("Click 'New Drive' to play Penny Rush again!", W / 2, H / 2 + 44);
